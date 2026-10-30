@@ -1,0 +1,113 @@
+[build-system]
+requires = ["setuptools>=77.0.3", "setuptools-scm>=8"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "automatische-stempeluhr"
+dynamic = ["version"]
+description = "A library to read backup files of the iOS app Automatische StempelUhr"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Thomas Harr", email = "xDevThomas@gmail.com" },
+]
+keywords = ["stempeluhr", "time-tracking", "backup", "ios"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/harrtho/automatische-stempeluhr"
+Repository = "https://github.com/harrtho/automatische-stempeluhr.git"
+Issues = "https://github.com/harrtho/automatische-stempeluhr/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["stempeluhr*"]
+
+[tool.setuptools.package-data]
+stempeluhr = ["py.typed"]
+
+[tool.setuptools_scm]
+version_file = "src/stempeluhr/_version.py"
+local_scheme = "no-local-version"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+publish = [
+    "twine>=7.0.0",
+]
+
+[tool.uv]
+# Rebuild the editable install when the Git-derived version changes
+cache-keys = [
+    { file = "pyproject.toml" },
+    { git = { commit = true, tags = true } },
+]
+
+# Used by `uv publish --index testpypi` to try out a release
+[[tool.uv.index]]
+name = "testpypi"
+url = "https://test.pypi.org/simple/"
+publish-url = "https://test.pypi.org/legacy/"
+explicit = true
+
+[tool.pytest]
+minversion = "9.0"
+testpaths = ["tests"]
+addopts = ["-ra", "--import-mode=importlib"]
+strict = true
+filterwarnings = ["error"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # Pyflakes
+    "I",   # isort
+    "N",   # pep8-naming
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "SIM", # flake8-simplify
+    "PT",  # flake8-pytest-style
+    "PTH", # flake8-use-pathlib
+    "RUF", # Ruff-specific rules
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The tests are written with stdlib unittest, so its assert methods are fine
+"tests/**" = [
+    "PT009", # pytest-unittest-assertion
+    "PT027", # pytest-unittest-raises-assertion
+]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.mypy]
+python_version = "3.11"
+# The tests pass invalid values on purpose, so only the library is checked
+files = ["src/stempeluhr"]
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
