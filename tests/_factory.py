@@ -16,6 +16,23 @@ from __future__ import annotations
 from typing import Any
 
 
+def make_migration(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic ``migrations`` entry.
+
+    Args:
+        **overrides: Keys replacing or extending the default entry.
+
+    Returns:
+        A new dict in the JSON shape of the backup file.
+    """
+    data: dict[str, Any] = {
+        "name": "Migration A",
+        "date": "2026-01-01T00:00:00.000Z",
+    }
+    data.update(overrides)
+    return data
+
+
 def make_backup_info(**overrides: Any) -> dict[str, Any]:
     """Build the synthetic top-level scalars of a backup.
 

@@ -11,10 +11,60 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
+from types import MappingProxyType
 from typing import Any
 
-from stempeluhr._parse import req_str, require_mapping
+from stempeluhr._parse import req_dt, req_str, require_mapping, split_extra
+
+_MIGRATION_KEYS = frozenset({"name", "date"})
+
+
+@dataclass(frozen=True, slots=True)
+class Migration:
+    """A database migration record (entry of ``migrations``).
+
+    Args:
+        name: Name of the migration.
+        date: Time of the migration in UTC.
+        extra: Unknown keys of the JSON entry. Not part of equality, hashing
+            or ``repr``.
+    """
+
+    name: str
+    date: datetime
+    extra: Mapping[str, Any] = field(
+        default_factory=lambda: MappingProxyType({}),
+        compare=False,
+        hash=False,
+        repr=False,
+    )
+
+    @classmethod
+    def from_dict(
+        cls, data: Mapping[str, Any], path: str = "migrations[?]"
+    ) -> Migration:
+        """Build a migration from its JSON entry.
+
+        Args:
+            data: The JSON object of one ``migrations`` entry.
+            path: Path of the entry, used in error messages.
+
+        Returns:
+            The parsed migration.
+
+        Raises:
+            MissingFieldError: If a required key is missing or null.
+            InvalidValueError: If ``data`` is not an object or a value has
+                the wrong type or format.
+        """
+        require_mapping(data, path)
+        return cls(
+            name=req_str(data, "name", path),
+            date=req_dt(data, "date", path),
+            extra=split_extra(data, _MIGRATION_KEYS),
+        )
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,18 +6,80 @@
 #
 # Created on 2026-11-27
 #
-"""Tests for the BackupInfo model."""
+"""Tests for the Migration and BackupInfo models."""
 
 from __future__ import annotations
 
 import unittest
 from dataclasses import FrozenInstanceError, fields
+from datetime import UTC, datetime
 
 from stempeluhr.errors import InvalidValueError, MissingFieldError
-from stempeluhr.models.meta import BackupInfo
-from tests._factory import make_backup_info
+from stempeluhr.models.meta import BackupInfo, Migration
+from tests._factory import make_backup_info, make_migration
 
 _INFO_KEYS = ("os", "device", "bundleVersion", "version", "marketingVersion")
+
+
+class MigrationTest(unittest.TestCase):
+    """Tests for ``Migration.from_dict`` and the resulting model."""
+
+    def test_happy_path(self):
+        """Name and date are parsed."""
+        migration = Migration.from_dict(make_migration())
+        self.assertEqual(migration.name, "Migration A")
+        self.assertEqual(migration.date, datetime(2026, 1, 1, tzinfo=UTC))
+        self.assertEqual(len(migration.extra), 0)
+
+    def test_missing_key_reports_path(self):
+        """A missing required key raises with the path of that key."""
+        for key in ("name", "date"):
+            with self.subTest(key=key):
+                data = make_migration()
+                del data[key]
+                with self.assertRaises(MissingFieldError) as ctx:
+                    Migration.from_dict(data, "migrations[3]")
+                self.assertEqual(ctx.exception.path, "migrations[3]." + key)
+
+    def test_null_required(self):
+        """A null required value counts as missing."""
+        with self.assertRaises(MissingFieldError):
+            Migration.from_dict(make_migration(name=None))
+
+    def test_wrong_type(self):
+        """A non-string name is rejected."""
+        with self.assertRaises(InvalidValueError) as ctx:
+            Migration.from_dict(make_migration(name=1), "migrations[0]")
+        self.assertEqual(ctx.exception.path, "migrations[0].name")
+
+    def test_bad_date(self):
+        """An unparsable date is rejected."""
+        with self.assertRaises(InvalidValueError) as ctx:
+            Migration.from_dict(make_migration(date="nope"), "migrations[0]")
+        self.assertEqual(ctx.exception.path, "migrations[0].date")
+
+    def test_not_a_mapping(self):
+        """A non-object entry raises with the path of the entry."""
+        with self.assertRaises(InvalidValueError) as ctx:
+            Migration.from_dict([], "migrations[1]")
+        self.assertEqual(ctx.exception.path, "migrations[1]")
+
+    def test_extra_keys_immutable(self):
+        """Unknown keys are kept frozen in ``extra``."""
+        migration = Migration.from_dict(make_migration(other=[1, 2]))
+        self.assertEqual(migration.extra["other"], (1, 2))
+        with self.assertRaises(TypeError):
+            migration.extra["new"] = 1
+
+    def test_equality_hash_frozen(self):
+        """``extra`` is ignored in comparisons; the model is frozen."""
+        first = Migration.from_dict(make_migration())
+        second = Migration.from_dict(make_migration(other="x"))
+        self.assertEqual(first, second)
+        self.assertEqual(hash(first), hash(second))
+        self.assertNotIn("other", repr(second))
+        with self.assertRaises(FrozenInstanceError):
+            first.name = "other"
 
 
 class BackupInfoTest(unittest.TestCase):
