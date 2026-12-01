@@ -193,3 +193,28 @@ def make_contingent_year_entry(**overrides: Any) -> dict[str, Any]:
     }
     data.update(overrides)
     return data
+
+
+def make_contingent(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic ``contingents`` entry.
+
+    The year entries use the misspelled key ``contigentYearEntries`` of the
+    app's data.
+
+    Args:
+        **overrides: Keys replacing or extending the default entry.
+
+    Returns:
+        A new dict in the JSON shape of the backup file.
+    """
+    data: dict[str, Any] = {
+        "name": "Contingent A",
+        "amount": 30.0,
+        "absenceTypeName": "Vacation A",
+        "ignoredAbsenceTypeNames": [],
+        "contigentYearEntries": [make_contingent_year_entry()],
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "jobId": JOB_ID,
+    }
+    data.update(overrides)
+    return data
