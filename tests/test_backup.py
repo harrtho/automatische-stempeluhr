@@ -18,6 +18,7 @@ from types import MappingProxyType
 from stempeluhr.backup import Backup
 from stempeluhr.errors import (
     BackupError,
+    BackupFileError,
     InvalidValueError,
     MissingFieldError,
 )
@@ -82,12 +83,35 @@ class LoadingTest(unittest.TestCase):
         self.assertEqual(backup.tags[0]["name"], "Tag A")
         self.assertEqual(len(backup.extra), 0)
 
+    def test_invalid_json_text(self):
+        """Invalid JSON text raises ``BackupFileError``."""
+        with self.assertRaises(BackupFileError):
+            Backup.from_json("not json")
+
+    def test_invalid_utf8_bytes(self):
+        """Invalid UTF-8 bytes raise ``BackupFileError``."""
+        for content in (b"\xff", b'{"a":"\xff"}'):
+            with self.assertRaises(BackupFileError) as ctx:
+                Backup.from_json(content)
+            self.assertEqual(str(ctx.exception), "backup is not valid UTF-8")
+            self.assertIsInstance(ctx.exception.__cause__, UnicodeDecodeError)
+
+    def test_huge_number_from_json(self):
+        """An oversized number in JSON text raises ``BackupFileError``."""
+        text = '{"version": ' + "1" * 5000 + "}"
+        with self.assertRaises(BackupFileError) as ctx:
+            Backup.from_json(text)
+        self.assertEqual(str(ctx.exception), "backup is not valid JSON")
+        self.assertIsInstance(ctx.exception.__cause__, ValueError)
+
     def test_non_object_top_level(self):
         """A top level that is not an object is rejected."""
         for value in ([], "text", 1, None):
             with self.assertRaises(InvalidValueError) as ctx:
                 Backup.from_dict(value)
             self.assertEqual(ctx.exception.path, "")
+        with self.assertRaises(InvalidValueError):
+            Backup.from_json("[]")
 
     def test_unknown_top_level_key_lands_in_extra(self):
         """Unknown top-level keys are frozen into ``extra`` only."""
@@ -180,6 +204,16 @@ class RecursionTest(unittest.TestCase):
         self.assertIsInstance(ctx.exception, InvalidValueError)
         self.assertEqual(ctx.exception.path, "")
         self.assertIsInstance(ctx.exception.__cause__, RecursionError)
+
+    def test_deeply_nested_text_in_from_json(self):
+        # The depth that triggers RecursionError depends on the interpreter, so
+        # only a BackupError is required, not a specific error or path.
+        text = "[" * 100000 + "]" * 100000
+        with self.assertRaises(BackupError):
+            Backup.from_json(text)
+        text = '{"tags": [' + '{"a":' * 100000 + "1" + "}" * 100000 + "]}"
+        with self.assertRaises(BackupError):
+            Backup.from_json(text)
 
 
 class ImmutabilityTest(unittest.TestCase):

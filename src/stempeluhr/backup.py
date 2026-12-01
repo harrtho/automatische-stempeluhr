@@ -14,13 +14,17 @@ serialise or modify a backup.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, TypeVar
 
 from stempeluhr._parse import req_list, require_mapping, split_extra
-from stempeluhr.errors import InvalidValueError
+from stempeluhr.errors import (
+    BackupFileError,
+    InvalidValueError,
+)
 from stempeluhr.models.absence import Absence, AbsenceType
 from stempeluhr.models.contingent import Contingent
 from stempeluhr.models.job import Job
@@ -216,3 +220,32 @@ class Backup:
             )
         except RecursionError as exc:
             raise InvalidValueError("nested too deeply", "") from exc
+
+    @classmethod
+    def from_json(cls, text: str | bytes) -> Backup:
+        """Build a backup from JSON text.
+
+        Args:
+            text: The JSON document.
+
+        Returns:
+            The parsed backup.
+
+        Raises:
+            BackupFileError: If ``text`` is not valid UTF-8 (bytes only) or not
+                valid JSON, including numbers too long for the decoder. The
+                message carries no content of the text.
+            BackupFormatError: As for ``from_dict``. Text nested too deeply
+                for the JSON decoder gives ``InvalidValueError``.
+        """
+        try:
+            data = json.loads(text)
+        # UnicodeDecodeError and JSONDecodeError both subclass ValueError, so
+        # the specific clause has to come first.
+        except UnicodeDecodeError as exc:
+            raise BackupFileError("backup is not valid UTF-8") from exc
+        except ValueError as exc:
+            raise BackupFileError("backup is not valid JSON") from exc
+        except RecursionError as exc:
+            raise InvalidValueError("nested too deeply", "") from exc
+        return cls.from_dict(data)
