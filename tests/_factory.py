@@ -174,3 +174,22 @@ def make_absence(**overrides: Any) -> dict[str, Any]:
     }
     data.update(overrides)
     return data
+
+
+def make_contingent_year_entry(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic entry of ``contingents[].contigentYearEntries``.
+
+    Args:
+        **overrides: Keys replacing or extending the default entry.
+
+    Returns:
+        A new dict in the JSON shape of the backup file.
+    """
+    data: dict[str, Any] = {
+        "year": 2026,
+        "contingentValue": 30.0,
+        "calculated": 25.0,
+        "userValue": None,
+    }
+    data.update(overrides)
+    return data
