@@ -6,14 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `automatische-stempeluhr` is a pure-Python library (no runtime dependencies, Python >=3.11) for reading the JSON backup file of the iOS app "Automatische StempelUhr". It is strictly read-only: it parses a backup into immutable models and offers no writing, exporting or evaluation (durations, overtime, target hours); consumers do that.
 
-The library is rebuilt step by step; this file describes the current layout plus the design intent for what follows.
-
 ## Commands
 
 Tooling is managed with `uv` (setuptools + setuptools-scm; the version comes from git tags and is written to `src/stempeluhr/_version.py`, which is gitignored).
 
 - Install/sync: `uv sync` (run this first: it generates `_version.py`, which mypy needs)
-- Tests: `uv run pytest` (a single module: `uv run pytest tests/test_smoke.py`)
+- Tests: `uv run pytest` (a single module: `uv run pytest tests/test_backup.py`; a single test: `uv run pytest tests/test_backup.py::LoadingTest::test_from_dict`)
 - Format: `uv run ruff format .` (check only: `uv run ruff format --check .`)
 - Lint: `uv run ruff check .`
 - Types: `uv run mypy` (strict, checks `src/stempeluhr` only)
@@ -21,8 +19,19 @@ Tooling is managed with `uv` (setuptools + setuptools-scm; the version comes fro
 
 ## Architecture
 
-- Package `src/stempeluhr/` (src layout) with a `py.typed` marker; tests live in `tests/`. `__init__.py` exposes `__version__`, imported from the generated `_version.py` with a fallback.
-- Design intent: frozen slots dataclasses (`@dataclass(frozen=True, slots=True)`), tuples for collections, errors in the `BackupError` family whose messages carry a path and the value kind, never real values.
+- Package `src/stempeluhr/` (src layout) with a `py.typed` marker; tests live in `tests/`.
+  - `errors.py`: the `BackupError` family.
+  - `_parse.py`: private validation and parsing helpers.
+  - `enums.py`: tolerant enumerations.
+  - `models/`: one module per model group (`meta`, `job`, `absence`, `contingent`, `timer`, `workplan`, `location`, `preference`, `raw`).
+  - `backup.py`: `Backup` and `load_backup`.
+  - `__init__.py`: re-exports and `__all__` (sorted); `__version__` is imported from the generated `_version.py` with a fallback.
+- Design: frozen slots dataclasses (`@dataclass(frozen=True, slots=True)`), tuples for collections, `MappingProxyType` for mappings. Every model has `extra` holding unknown keys. Unknown enum values map to an `UNKNOWN` member and the raw string is kept on the model. Collections of unknown shape (`tags`, `dayData`, `exportDefinitionTemplates`, `scheduledNotifications`, `overtimes`) are kept as raw, deep-frozen records. Datetimes are tz-aware UTC.
+- Loading never checks references between entries; `Backup.validate()` is the only place that raises `UnresolvedReferenceError` for dangling references. Error messages carry a path and the value kind, never real values. Every error raised while loading is a `BackupError`, including excessive nesting (`InvalidValueError`).
+- `Backup` builds read-only lookup indexes in `__post_init__` (`job`, `location`, `absence_type`, `preference`); the first duplicate wins. Instances are neither picklable nor deep-copyable; `copy.copy` and `dataclasses.replace` work.
+- Key quirks of the backup format: keys are camelCase, models use snake_case; the key `contigentYearEntries` is a typo in the app data and must be parsed with that spelling; the options of a `workPlans` entry are flat in the JSON but grouped into `WorkPlanOptions`; `timers` is one flat list in file order that also holds pauses (`type` is `"timer"` or `"pause"`); `exportId` becomes `job_id`/`location_id`.
+- Tests use the synthetic builders in `tests/_factory.py` (`make_job`, `make_backup_dict`, ...).
+- The public API is read-only: no exported name or attribute suggests writing (`tests/test_public_api.py` checks this).
 
 ## Conventions
 
