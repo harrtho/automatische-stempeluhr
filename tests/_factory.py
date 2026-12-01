@@ -84,3 +84,21 @@ def make_location(**overrides: Any) -> dict[str, Any]:
     }
     data.update(overrides)
     return data
+
+
+def make_preference(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic, global ``preferences`` entry.
+
+    Args:
+        **overrides: Keys replacing or extending the default entry.
+
+    Returns:
+        A new dict in the JSON shape of the backup file.
+    """
+    data: dict[str, Any] = {
+        "key": "preference.a",
+        "value": "true",
+        "jobId": None,
+    }
+    data.update(overrides)
+    return data
