@@ -6,16 +6,17 @@
 #
 # Created on 2026-11-27
 #
-"""Tests for the MonthDay and WorkDay models."""
+"""Tests for the MonthDay, WorkDay and WorkPlanOptions models."""
 
 from __future__ import annotations
 
 import unittest
+from dataclasses import FrozenInstanceError
 
 from stempeluhr.enums import Weekday
 from stempeluhr.errors import InvalidValueError, MissingFieldError
-from stempeluhr.models.workplan import MonthDay, WorkDay
-from tests._factory import make_work_day
+from stempeluhr.models.workplan import MonthDay, WorkDay, WorkPlanOptions
+from tests._factory import make_work_day, make_work_plan
 
 
 class MonthDayTest(unittest.TestCase):
@@ -97,6 +98,132 @@ class WorkDayTest(unittest.TestCase):
         self.assertEqual(day, WorkDay.from_dict(make_work_day()))
         self.assertEqual(hash(day), hash(WorkDay.from_dict(make_work_day())))
         self.assertNotIn("futureKey", repr(day))
+
+
+class WorkPlanOptionsTest(unittest.TestCase):
+    """Tests for ``WorkPlanOptions.from_dict`` and the resulting model."""
+
+    def test_flat_keys_are_mapped(self):
+        """The flat option keys of a work plan entry are mapped."""
+        opts = WorkPlanOptions.from_dict(make_work_plan())
+        self.assertEqual(opts.day_count, 2)
+        self.assertEqual(opts.hours, 16.0)
+        self.assertEqual(opts.critical_max_hours_per_day, 10.0)
+        self.assertEqual(opts.hourly_wage, 10.0)
+        self.assertEqual(opts.monthly_salary, 1000.0)
+        self.assertEqual(
+            [d.weekday for d in opts.days], [Weekday.MONDAY, Weekday.TUESDAY]
+        )
+        self.assertEqual(opts.half_absence_days, (MonthDay(month=12, day=24),))
+
+    def test_not_an_object(self):
+        """A non-object entry is rejected."""
+        with self.assertRaises(InvalidValueError) as ctx:
+            WorkPlanOptions.from_dict([], "workPlans[0]")  # type: ignore[arg-type]
+        self.assertEqual(ctx.exception.path, "workPlans[0]")
+
+    def test_frozen(self):
+        """Attributes cannot be reassigned."""
+        opts = WorkPlanOptions.from_dict(make_work_plan())
+        with self.assertRaises(FrozenInstanceError):
+            opts.day_count = 1  # type: ignore[misc]
+
+    def test_equality_and_hash(self):
+        """Equal options compare equal and hash alike."""
+        first = WorkPlanOptions.from_dict(make_work_plan())
+        same = WorkPlanOptions.from_dict(make_work_plan(unknownKey=1))
+        self.assertEqual(first, same)
+        self.assertEqual(hash(first), hash(same))
+        self.assertNotEqual(first, WorkPlanOptions.from_dict(make_work_plan(hours=1)))
+
+    def test_days_keep_file_order_and_hours_for(self):
+        """``hours_for`` returns the first match in file order."""
+        days = [
+            make_work_day(weekday="friday", hours=4.0),
+            make_work_day(weekday="monday", hours=8.0),
+            make_work_day(weekday="friday", hours=6.0),
+        ]
+        opts = WorkPlanOptions.from_dict(make_work_plan(days=days, dayCount=7))
+        self.assertEqual(
+            [d.weekday for d in opts.days],
+            [Weekday.FRIDAY, Weekday.MONDAY, Weekday.FRIDAY],
+        )
+        self.assertEqual(opts.hours_for(Weekday.MONDAY), 8.0)
+        self.assertEqual(opts.hours_for(Weekday.FRIDAY), 4.0)
+        self.assertIsNone(opts.hours_for(Weekday.SUNDAY))
+
+    def test_half_absence_days(self):
+        """Half absence days become a tuple of ``MonthDay``."""
+        opts = WorkPlanOptions.from_dict(
+            make_work_plan(
+                halfAbsenceDays=[{"day": 1, "month": 1}, {"day": 2, "month": 3}]
+            )
+        )
+        self.assertEqual(
+            opts.half_absence_days,
+            (MonthDay(month=1, day=1), MonthDay(month=3, day=2)),
+        )
+        empty = WorkPlanOptions.from_dict(make_work_plan(halfAbsenceDays=[]))
+        self.assertEqual(empty.half_absence_days, ())
+
+    def test_bool_rejected_for_day_count(self):
+        """A boolean ``dayCount`` is rejected."""
+        with self.assertRaises(InvalidValueError) as ctx:
+            WorkPlanOptions.from_dict(make_work_plan(dayCount=True), "workPlans[0]")
+        self.assertEqual(ctx.exception.path, "workPlans[0].dayCount")
+
+    def test_missing_required_key_path(self):
+        """A missing key in a day reports the nested path."""
+        days = [make_work_day(), make_work_day()]
+        del days[1]["hours"]
+        with self.assertRaises(MissingFieldError) as ctx:
+            WorkPlanOptions.from_dict(make_work_plan(days=days), "workPlans[0]")
+        self.assertEqual(ctx.exception.path, "workPlans[0].days[1].hours")
+
+    def test_non_dict_half_absence_day(self):
+        """A non-object half absence day raises with its index."""
+        with self.assertRaises(InvalidValueError) as ctx:
+            WorkPlanOptions.from_dict(
+                make_work_plan(halfAbsenceDays=[{"day": 1, "month": 1}, 5]),
+                "workPlans[0]",
+            )
+        self.assertEqual(ctx.exception.path, "workPlans[0].halfAbsenceDays[1]")
+
+    def test_non_dict_day(self):
+        """A non-object day raises with its index."""
+        with self.assertRaises(InvalidValueError) as ctx:
+            WorkPlanOptions.from_dict(
+                make_work_plan(days=[make_work_day(), "x"]), "workPlans[0]"
+            )
+        self.assertEqual(ctx.exception.path, "workPlans[0].days[1]")
+
+    def test_days_not_a_list(self):
+        """``days`` must be a list."""
+        with self.assertRaises(InvalidValueError) as ctx:
+            WorkPlanOptions.from_dict(make_work_plan(days={}), "workPlans[0]")
+        self.assertEqual(ctx.exception.path, "workPlans[0].days")
+
+    def test_days_null_or_missing(self):
+        """``days`` may be neither null nor missing."""
+        with self.assertRaises(MissingFieldError) as ctx:
+            WorkPlanOptions.from_dict(make_work_plan(days=None), "workPlans[0]")
+        self.assertEqual(ctx.exception.path, "workPlans[0].days")
+        data = make_work_plan()
+        del data["days"]
+        with self.assertRaises(MissingFieldError) as ctx:
+            WorkPlanOptions.from_dict(data, "workPlans[0]")
+        self.assertEqual(ctx.exception.path, "workPlans[0].days")
+
+    def test_bool_and_nan_rejected_for_numbers(self):
+        """Booleans and NaN are rejected for wage and salary."""
+        for key in ("hourlyWage", "monthlySalary"):
+            for bad in (True, float("nan")):
+                with self.subTest(key=key, bad=bad):
+                    with self.assertRaises(InvalidValueError) as ctx:
+                        WorkPlanOptions.from_dict(
+                            make_work_plan(**{key: bad}), "workPlans[0]"
+                        )
+                    self.assertEqual(ctx.exception.path, "workPlans[0]." + key)
 
 
 if __name__ == "__main__":

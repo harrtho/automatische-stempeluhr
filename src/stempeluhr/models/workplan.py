@@ -6,7 +6,7 @@
 #
 # Created on 2026-11-27
 #
-"""The ``MonthDay`` and ``WorkDay`` models."""
+"""The ``MonthDay``, ``WorkDay`` and ``WorkPlanOptions`` models."""
 
 from __future__ import annotations
 
@@ -150,3 +150,81 @@ class WorkDay:
             pauses=_freeze_pauses(data, path),
             extra=split_extra(data, _WORK_DAY_KEYS),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class WorkPlanOptions:
+    """The options of a work plan.
+
+    In the backup these values are flat keys of a ``workPlans`` entry.
+
+    Args:
+        day_count: Raw ``dayCount`` value. It is not checked against ``days``.
+        days: Work days in file order. Neither sorted nor checked for
+            uniqueness.
+        hours: Raw ``hours`` value.
+        critical_max_hours_per_day: Raw ``criticalMaxHoursPerDay`` value.
+        hourly_wage: Raw ``hourlyWage`` value.
+        monthly_salary: Raw ``monthlySalary`` value.
+        half_absence_days: Recurring days counted as half absence days.
+    """
+
+    day_count: int
+    days: tuple[WorkDay, ...]
+    hours: float
+    critical_max_hours_per_day: float
+    hourly_wage: float
+    monthly_salary: float
+    half_absence_days: tuple[MonthDay, ...]
+
+    @classmethod
+    def from_dict(
+        cls, data: Mapping[str, Any], path: str = "workPlans[?]"
+    ) -> WorkPlanOptions:
+        """Build the options from the flat keys of a ``workPlans`` entry.
+
+        Args:
+            data: The JSON object of one ``workPlans`` entry.
+            path: Path of the entry, used in error messages.
+
+        Returns:
+            The parsed options.
+
+        Raises:
+            MissingFieldError: If a required key is missing or null.
+            InvalidValueError: If ``data`` is not an object or a value has
+                the wrong type.
+        """
+        require_mapping(data, path)
+        days_path = child_path(path, "days")
+        half_path = child_path(path, "halfAbsenceDays")
+        return cls(
+            day_count=req_int(data, "dayCount", path),
+            days=tuple(
+                WorkDay.from_dict(item, f"{days_path}[{index}]")
+                for index, item in enumerate(req_list(data, "days", path))
+            ),
+            hours=req_number(data, "hours", path),
+            critical_max_hours_per_day=req_number(data, "criticalMaxHoursPerDay", path),
+            hourly_wage=req_number(data, "hourlyWage", path),
+            monthly_salary=req_number(data, "monthlySalary", path),
+            half_absence_days=tuple(
+                MonthDay.from_dict(item, f"{half_path}[{index}]")
+                for index, item in enumerate(req_list(data, "halfAbsenceDays", path))
+            ),
+        )
+
+    def hours_for(self, weekday: Weekday) -> float | None:
+        """Look up the planned hours of a weekday.
+
+        Args:
+            weekday: The weekday to look for.
+
+        Returns:
+            The hours of the first matching work day in file order, or ``None``
+            if there is none.
+        """
+        for day in self.days:
+            if day.weekday is weekday:
+                return day.hours
+        return None

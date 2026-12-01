@@ -265,3 +265,35 @@ def make_work_day(**overrides: Any) -> dict[str, Any]:
     }
     data.update(overrides)
     return data
+
+
+def make_work_plan(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic ``workPlans`` entry with flat option keys.
+
+    Args:
+        **overrides: Keys replacing or extending the default entry.
+
+    Returns:
+        A new dict in the JSON shape of the backup file.
+    """
+    data: dict[str, Any] = {
+        "type": "fixedWeek",
+        "dayCount": 2,
+        "hours": 16.0,
+        "hourlyWage": 10.0,
+        "monthlySalary": 1000.0,
+        "criticalMaxHoursPerDay": 10.0,
+        "startOfDay": 0,
+        "start": "2026-01-01T00:00:00.000Z",
+        "end": None,
+        "checkPauseOnLaunch": False,
+        "pauses": [],
+        "days": [
+            make_work_day(weekday="monday"),
+            make_work_day(weekday="tuesday"),
+        ],
+        "halfAbsenceDays": [{"day": 24, "month": 12}],
+        "jobId": JOB_ID,
+    }
+    data.update(overrides)
+    return data
