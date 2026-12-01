@@ -15,8 +15,10 @@ serialise or modify a backup.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any, TypeVar
 
@@ -249,3 +251,48 @@ class Backup:
         except RecursionError as exc:
             raise InvalidValueError("nested too deeply", "") from exc
         return cls.from_dict(data)
+
+    @classmethod
+    def from_file(cls, path: str | os.PathLike[str]) -> Backup:
+        """Read a backup from a JSON file.
+
+        The file is opened for reading only, as UTF-8; a byte order mark is
+        accepted.
+
+        Args:
+            path: Path of the file.
+
+        Returns:
+            The parsed backup.
+
+        Raises:
+            BackupFileError: If the file cannot be read, is not valid UTF-8 or
+                is not valid JSON. The message carries no file content.
+            BackupFormatError: As for ``from_dict``.
+        """
+        try:
+            with Path(path).open(encoding="utf-8-sig") as handle:
+                text = handle.read()
+        # UnicodeDecodeError is a ValueError, so it has to come first. Other
+        # ValueErrors come from ``open`` itself (e.g. a NUL in the path).
+        except UnicodeDecodeError as exc:
+            raise BackupFileError("backup file is not valid UTF-8") from exc
+        except (OSError, ValueError) as exc:
+            raise BackupFileError("cannot read backup file") from exc
+        return cls.from_json(text)
+
+
+def load_backup(path: str | os.PathLike[str]) -> Backup:
+    """Read a backup from a JSON file.
+
+    Args:
+        path: Path of the file.
+
+    Returns:
+        The parsed backup.
+
+    Raises:
+        BackupFileError: If the file cannot be read or is not valid JSON.
+        BackupFormatError: If the content does not have the expected structure.
+    """
+    return Backup.from_file(path)

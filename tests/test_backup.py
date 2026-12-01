@@ -12,10 +12,14 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from types import MappingProxyType
 
-from stempeluhr.backup import Backup
+from stempeluhr.backup import Backup, load_backup
 from stempeluhr.errors import (
     BackupError,
     BackupFileError,
@@ -68,7 +72,31 @@ JSON_KEYS = {
 }
 
 
-class LoadingTest(unittest.TestCase):
+class TempDirTestCase(unittest.TestCase):
+    """Base class giving each test its own temporary directory."""
+
+    def setUp(self):
+        """Create the temporary directory and schedule its removal."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+
+    def write(self, name, content):
+        """Write a file into the temporary directory.
+
+        Args:
+            name: File name.
+            content: Bytes to write.
+
+        Returns:
+            Path of the written file.
+        """
+        path = self.dir / name
+        path.write_bytes(content)
+        return path
+
+
+class LoadingTest(TempDirTestCase):
     """Tests for the ways of loading a backup and their errors."""
 
     def test_from_dict(self):
@@ -82,6 +110,74 @@ class LoadingTest(unittest.TestCase):
         self.assertEqual(backup.jobs[0].name, "Job A")
         self.assertEqual(backup.tags[0]["name"], "Tag A")
         self.assertEqual(len(backup.extra), 0)
+
+    def test_round_trip_from_file(self):
+        """All loaders give equal results and leave the file unchanged."""
+        data = make_backup_dict()
+        text = json.dumps(data)
+        path = self.write("backup.json", text.encode("utf-8"))
+        before = path.read_bytes()
+        expected = Backup.from_dict(data)
+        self.assertEqual(Backup.from_file(path), expected)
+        self.assertEqual(Backup.from_file(str(path)), expected)
+        self.assertEqual(load_backup(path), expected)
+        self.assertEqual(Backup.from_json(text), expected)
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_from_file_accepts_pathlike(self):
+        """Any ``os.PathLike`` object is accepted as a path."""
+
+        class Wrapper(os.PathLike):
+            """Minimal ``os.PathLike`` implementation."""
+
+            def __init__(self, path):
+                """Remember the path to wrap.
+
+                Args:
+                    path: The wrapped path.
+                """
+                self.path = path
+
+            def __fspath__(self):
+                """Return the wrapped path as a string."""
+                return str(self.path)
+
+        path = self.write("backup.json", json.dumps(make_backup_dict()).encode())
+        self.assertEqual(len(load_backup(Wrapper(path)).jobs), 1)
+
+    def test_bom_file(self):
+        """A file starting with a UTF-8 byte order mark can be loaded."""
+        content = b"\xef\xbb\xbf" + json.dumps(make_backup_dict()).encode("utf-8")
+        path = self.write("bom.json", content)
+        self.assertEqual(len(Backup.from_file(path).jobs), 1)
+
+    def test_missing_file(self):
+        """A missing file raises ``BackupFileError`` with its cause."""
+        with self.assertRaises(BackupFileError) as ctx:
+            Backup.from_file(self.dir / "missing.json")
+        self.assertIsInstance(ctx.exception.__cause__, OSError)
+
+    def test_directory_path(self):
+        """A directory path raises ``BackupFileError`` with its cause."""
+        with self.assertRaises(BackupFileError) as ctx:
+            Backup.from_file(self.dir)
+        self.assertIsInstance(ctx.exception.__cause__, OSError)
+
+    def test_invalid_json_file(self):
+        """Invalid JSON raises without leaking the file content."""
+        path = self.write("bad.json", b'{"secret-content": ')
+        with self.assertRaises(BackupFileError) as ctx:
+            Backup.from_file(path)
+        self.assertNotIn("secret-content", str(ctx.exception))
+        self.assertIsInstance(ctx.exception.__cause__, json.JSONDecodeError)
+
+    def test_invalid_utf8_file(self):
+        """Invalid UTF-8 raises without leaking the file content."""
+        path = self.write("bad.json", b'{"secret-content": "\xff\xfe"}')
+        with self.assertRaises(BackupFileError) as ctx:
+            Backup.from_file(path)
+        self.assertNotIn("secret-content", str(ctx.exception))
+        self.assertIsInstance(ctx.exception.__cause__, UnicodeDecodeError)
 
     def test_invalid_json_text(self):
         """Invalid JSON text raises ``BackupFileError``."""
@@ -102,6 +198,18 @@ class LoadingTest(unittest.TestCase):
         with self.assertRaises(BackupFileError) as ctx:
             Backup.from_json(text)
         self.assertEqual(str(ctx.exception), "backup is not valid JSON")
+        self.assertIsInstance(ctx.exception.__cause__, ValueError)
+
+    def test_huge_number_from_file(self):
+        """An oversized number in a file raises ``BackupFileError``."""
+        path = self.write("big.json", b'{"version": ' + b"1" * 5000 + b"}")
+        with self.assertRaises(BackupFileError):
+            Backup.from_file(path)
+
+    def test_embedded_nul_in_path(self):
+        """A path containing NUL raises ``BackupFileError``."""
+        with self.assertRaises(BackupFileError) as ctx:
+            Backup.from_file("bad\0name.json")
         self.assertIsInstance(ctx.exception.__cause__, ValueError)
 
     def test_non_object_top_level(self):
