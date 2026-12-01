@@ -297,3 +297,41 @@ def make_work_plan(**overrides: Any) -> dict[str, Any]:
     }
     data.update(overrides)
     return data
+
+
+LOCATION_ID = "00000000-0000-0000-0000-0000000000B1"
+
+
+def make_backup_dict(**overrides: Any) -> dict[str, Any]:
+    """Build a consistent synthetic backup with one entry per collection.
+
+    All ``jobId`` values, the timer location and the absence type labels
+    resolve, so ``Backup.validate`` passes.
+
+    Args:
+        **overrides: Keys replacing or extending the default backup.
+
+    Returns:
+        A new dict in the JSON shape of the whole backup file.
+    """
+    data: dict[str, Any] = make_backup_info()
+    data.update(
+        {
+            "jobs": [make_job()],
+            "workPlans": [make_work_plan()],
+            "absences": [make_absence()],
+            "absenceTypes": [make_absence_type()],
+            "timers": [make_timer(locationId=LOCATION_ID)],
+            "locations": [make_location(exportId=LOCATION_ID)],
+            "contingents": [make_contingent()],
+            "preferences": [make_preference()],
+            "migrations": [make_migration()],
+            "tags": [{"name": "Tag A"}],
+            "dayData": [{"day": "2026-01-01"}],
+            "exportDefinitionTemplates": [{"name": "Template A"}],
+            "scheduledNotifications": [{"id": "Notification A"}],
+            "overtimes": [{"value": 1}],
+        }
+    )
+    data.update(overrides)
+    return data

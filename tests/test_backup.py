@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+#
+# Copyright (c) 2026 Thomas Harr <xDevThomas@gmail.com>
+#
+# MIT Licence. See http://opensource.org/licenses/MIT
+#
+# Created on 2026-11-27
+#
+"""Tests for the ``Backup`` entry point."""
+
+from __future__ import annotations
+
+import copy
+import dataclasses
+import unittest
+from types import MappingProxyType
+
+from stempeluhr.backup import Backup
+from stempeluhr.errors import (
+    BackupError,
+    InvalidValueError,
+    MissingFieldError,
+)
+from tests._factory import (
+    make_absence,
+    make_backup_dict,
+    make_contingent,
+    make_job,
+    make_preference,
+    make_timer,
+)
+
+OTHER_JOB_ID = "00000000-0000-0000-0000-000000000002"
+MODELLED = (
+    "jobs",
+    "work_plans",
+    "absences",
+    "absence_types",
+    "timers",
+    "locations",
+    "contingents",
+    "preferences",
+    "migrations",
+)
+RAW = (
+    "tags",
+    "day_data",
+    "export_definition_templates",
+    "scheduled_notifications",
+    "overtimes",
+)
+JSON_KEYS = {
+    "jobs": "jobs",
+    "work_plans": "workPlans",
+    "absences": "absences",
+    "absence_types": "absenceTypes",
+    "timers": "timers",
+    "locations": "locations",
+    "contingents": "contingents",
+    "preferences": "preferences",
+    "migrations": "migrations",
+    "tags": "tags",
+    "day_data": "dayData",
+    "export_definition_templates": "exportDefinitionTemplates",
+    "scheduled_notifications": "scheduledNotifications",
+    "overtimes": "overtimes",
+}
+
+
+class LoadingTest(unittest.TestCase):
+    """Tests for the ways of loading a backup and their errors."""
+
+    def test_from_dict(self):
+        """A complete dict yields one entry in every collection."""
+        backup = Backup.from_dict(make_backup_dict())
+        self.assertEqual(backup.info.os, "OS A")
+        for name in MODELLED + RAW:
+            value = getattr(backup, name)
+            self.assertIsInstance(value, tuple, name)
+            self.assertEqual(len(value), 1, name)
+        self.assertEqual(backup.jobs[0].name, "Job A")
+        self.assertEqual(backup.tags[0]["name"], "Tag A")
+        self.assertEqual(len(backup.extra), 0)
+
+    def test_non_object_top_level(self):
+        """A top level that is not an object is rejected."""
+        for value in ([], "text", 1, None):
+            with self.assertRaises(InvalidValueError) as ctx:
+                Backup.from_dict(value)
+            self.assertEqual(ctx.exception.path, "")
+
+    def test_unknown_top_level_key_lands_in_extra(self):
+        """Unknown top-level keys are frozen into ``extra`` only."""
+        backup = Backup.from_dict(make_backup_dict(futureThing={"a": [1, {"b": 2}]}))
+        self.assertEqual(set(backup.extra), {"futureThing"})
+        self.assertIsInstance(backup.extra, MappingProxyType)
+        self.assertIsInstance(backup.extra["futureThing"], MappingProxyType)
+        self.assertEqual(backup.extra["futureThing"]["a"][0], 1)
+        for name in MODELLED + RAW:
+            self.assertEqual(len(getattr(backup, name)), 1, name)
+        self.assertEqual(backup, Backup.from_dict(make_backup_dict()))
+        self.assertNotIn("futureThing", repr(backup))
+
+    def test_missing_collection_key_gives_empty_tuple(self):
+        """A missing collection key gives an empty tuple."""
+        for name, key in JSON_KEYS.items():
+            data = make_backup_dict()
+            del data[key]
+            self.assertEqual(getattr(Backup.from_dict(data), name), (), key)
+
+    def test_null_collection_gives_empty_tuple(self):
+        """A null collection gives an empty tuple."""
+        for name, key in JSON_KEYS.items():
+            backup = Backup.from_dict(make_backup_dict(**{key: None}))
+            self.assertEqual(getattr(backup, name), (), key)
+
+    def test_non_list_collection(self):
+        """A collection that is not a list raises with its key as path."""
+        for name, key in JSON_KEYS.items():
+            with self.assertRaises(InvalidValueError) as ctx:
+                Backup.from_dict(make_backup_dict(**{key: {}}))
+            self.assertEqual(ctx.exception.path, key, name)
+
+    def test_required_info_scalar(self):
+        """Each metadata scalar is required."""
+        for key in ("os", "device", "bundleVersion", "version", "marketingVersion"):
+            data = make_backup_dict()
+            del data[key]
+            with self.assertRaises(MissingFieldError) as ctx:
+                Backup.from_dict(data)
+            self.assertEqual(ctx.exception.path, key)
+
+    def test_error_path_of_list_entry(self):
+        """Error paths carry the index of the faulty entry."""
+        data = make_backup_dict(timers=[make_timer(), make_timer(startDate="garbage")])
+        with self.assertRaises(InvalidValueError) as ctx:
+            Backup.from_dict(data)
+        self.assertEqual(ctx.exception.path, "timers[1].startDate")
+
+    def test_error_path_of_other_entries(self):
+        """Modelled and raw collections both report indexed paths."""
+        with self.assertRaises(MissingFieldError) as ctx:
+            Backup.from_dict(make_backup_dict(jobs=[make_job(name=None)]))
+        self.assertEqual(ctx.exception.path, "jobs[0].name")
+        with self.assertRaises(InvalidValueError) as ctx:
+            Backup.from_dict(make_backup_dict(tags=[1]))
+        self.assertEqual(ctx.exception.path, "tags[0]")
+
+    def test_input_is_not_aliased(self):
+        """Changing the input afterwards does not change the backup."""
+        data = make_backup_dict()
+        backup = Backup.from_dict(data)
+        data["tags"][0]["name"] = "changed"
+        data["jobs"].append(make_job())
+        self.assertEqual(backup.tags[0]["name"], "Tag A")
+        self.assertEqual(len(backup.jobs), 1)
+
+    def test_loading_dangling_references_succeeds(self):
+        """Loading does not check references between entries."""
+        data = make_backup_dict(
+            timers=[make_timer(jobId=OTHER_JOB_ID, locationId="missing")],
+            absences=[make_absence(type="Missing")],
+            preferences=[make_preference(jobId=OTHER_JOB_ID)],
+            contingents=[make_contingent(absenceTypeName="Missing")],
+        )
+        backup = Backup.from_dict(data)
+        self.assertEqual(len(backup.timers), 1)
+
+
+class RecursionTest(unittest.TestCase):
+    """Tests that excessive nesting surfaces as a ``BackupError``."""
+
+    def test_deeply_nested_record_in_from_dict(self):
+        """A deeply nested record raises ``InvalidValueError``."""
+        nested = {}
+        for _ in range(1500):
+            nested = {"a": nested}
+        with self.assertRaises(BackupError) as ctx:
+            Backup.from_dict(make_backup_dict(tags=[nested]))
+        self.assertIsInstance(ctx.exception, InvalidValueError)
+        self.assertEqual(ctx.exception.path, "")
+        self.assertIsInstance(ctx.exception.__cause__, RecursionError)
+
+
+class ImmutabilityTest(unittest.TestCase):
+    """Tests that a loaded backup is read-only."""
+
+    def setUp(self):
+        """Load a fresh synthetic backup."""
+        self.backup = Backup.from_dict(make_backup_dict())
+
+    def test_frozen(self):
+        """Public and private attributes cannot be reassigned."""
+        with self.assertRaises(dataclasses.FrozenInstanceError):
+            self.backup.jobs = ()
+        with self.assertRaises(dataclasses.FrozenInstanceError):
+            self.backup._jobs_by_id = {}
+
+    def test_collections_are_tuples(self):
+        """Collections and filtered views are tuples."""
+        for name in MODELLED + RAW:
+            self.assertIsInstance(getattr(self.backup, name), tuple, name)
+
+    def test_indexes_are_read_only(self):
+        """The lookup indexes cannot be modified."""
+        with self.assertRaises(TypeError):
+            self.backup._jobs_by_id["x"] = None
+
+    def test_equality_and_hash(self):
+        """Equal data gives equal backups; indexes are not in ``repr``."""
+        other = Backup.from_dict(make_backup_dict())
+        self.assertEqual(self.backup, other)
+        self.assertEqual(hash(self.backup), hash(other))
+        self.assertNotIn("_jobs_by_id", repr(self.backup))
+
+    def test_no_writer_attributes(self):
+        """``Backup`` has no attribute whose name suggests writing."""
+        forbidden = ("save", "write", "export", "to_json", "to_dict", "dump")
+        # A data field named by the backup format, not a writer.
+        allowed = {"export_definition_templates"}
+        for obj in (Backup, self.backup):
+            for name in dir(obj):
+                if name in allowed:
+                    continue
+                for word in forbidden:
+                    self.assertNotIn(word, name.lower(), name)
+
+
+class CopyTest(unittest.TestCase):
+    """Tests for copying and replacing backups."""
+
+    def test_deepcopy_is_not_supported(self):
+        """Deep-copying a backup raises ``TypeError``."""
+        backup = Backup.from_dict(make_backup_dict())
+        with self.assertRaises(TypeError):
+            copy.deepcopy(backup)
