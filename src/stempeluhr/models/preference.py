@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -67,6 +68,86 @@ class Preference:
             return json.loads(self.value, parse_constant=_reject_constant)
         except (ValueError, RecursionError) as exc:
             raise InvalidValueError("value is not valid JSON", "value") from exc
+
+    def _typed(self, expected: type, name: str) -> Any:
+        """Return ``decoded`` if it is exactly of type ``expected``.
+
+        ``bool`` is a subclass of ``int`` in Python, but a JSON boolean is not
+        a number, so the type is compared exactly.
+        """
+        value = self.decoded
+        if type(value) is not expected:
+            raise InvalidValueError(f"value is not {name}", "value")
+        return value
+
+    def as_bool(self) -> bool:
+        """Return the value as a bool.
+
+        Returns:
+            The decoded value if it is a JSON boolean.
+
+        Raises:
+            InvalidValueError: If the value is not valid JSON (see
+                ``decoded``) or not a JSON boolean. The message carries no
+                content of the value.
+        """
+        result: bool = self._typed(bool, "a bool")
+        return result
+
+    def as_int(self) -> int:
+        """Return the value as an int.
+
+        Returns:
+            The decoded value if it is a JSON integer. A JSON boolean is not
+            accepted, and neither is a number written with a fraction or
+            exponent such as ``1.0``.
+
+        Raises:
+            InvalidValueError: If the value is not valid JSON (see
+                ``decoded``) or not a JSON integer. The message carries no
+                content of the value.
+        """
+        result: int = self._typed(int, "an int")
+        return result
+
+    def as_float(self) -> float:
+        """Return the value as a float.
+
+        Returns:
+            The decoded value if it is a JSON number. A JSON integer is
+            accepted and converted, so ``2`` gives ``2.0``. A JSON boolean is
+            not accepted. The result is always finite.
+
+        Raises:
+            InvalidValueError: If the value is not valid JSON (see
+                ``decoded``), not a JSON number, or not representable as a
+                finite float (e.g. ``1e400`` or an integer too large for a
+                float). The message carries no content of the value.
+        """
+        value = self.decoded
+        try:
+            result = (
+                float(value) if type(value) is int else self._typed(float, "a number")
+            )
+        except OverflowError as exc:
+            raise InvalidValueError("value is not a finite number", "value") from exc
+        if not math.isfinite(result):
+            raise InvalidValueError("value is not a finite number", "value")
+        return result
+
+    def as_str(self) -> str:
+        """Return the value as a str.
+
+        Returns:
+            The decoded value if it is a JSON string.
+
+        Raises:
+            InvalidValueError: If the value is not valid JSON (see
+                ``decoded``) or not a JSON string. The message carries no
+                content of the value.
+        """
+        result: str = self._typed(str, "a str")
+        return result
 
     @classmethod
     def from_dict(
