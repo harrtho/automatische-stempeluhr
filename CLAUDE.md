@@ -16,6 +16,8 @@ Tooling is managed with `uv` (setuptools + setuptools-scm; the version comes fro
 - Lint: `uv run ruff check .`
 - Types: `uv run mypy` (strict, checks `src/stempeluhr` only)
 - Build distribution: `uv build`
+- Check the distribution: `uv run --only-group publish twine check --strict dist/*`
+- CI: `.github/workflows/ci.yml` runs `uv sync --locked`, the format check, lint, mypy and pytest on Python 3.11 to 3.15 (plus Windows on 3.14), and a build job that runs `uv build`, `twine check --strict` and imports the installed wheel in a clean venv. It needs full git history (`fetch-depth: 0`) for the version; keep the local gates in sync with it.
 
 ## Architecture
 
