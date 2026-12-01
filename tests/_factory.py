@@ -247,3 +247,21 @@ def make_timer(**overrides: Any) -> dict[str, Any]:
     }
     data.update(overrides)
     return data
+
+
+def make_work_day(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic entry of ``workPlans[].days``.
+
+    Args:
+        **overrides: Keys replacing or extending the default entry.
+
+    Returns:
+        A new dict in the JSON shape of the backup file.
+    """
+    data: dict[str, Any] = {
+        "weekday": "monday",
+        "hours": 8.0,
+        "pauses": [],
+    }
+    data.update(overrides)
+    return data
