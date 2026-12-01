@@ -150,3 +150,27 @@ def make_absence_type(**overrides: Any) -> dict[str, Any]:
     }
     data.update(overrides)
     return data
+
+
+def make_absence(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic ``absences`` entry.
+
+    Args:
+        **overrides: Keys replacing or extending the default entry.
+
+    Returns:
+        A new dict in the JSON shape of the backup file.
+    """
+    data: dict[str, Any] = {
+        "type": "Vacation A",
+        "auto": False,
+        "isUTC": True,
+        "name": None,
+        "jobId": JOB_ID,
+        "createdAt": "2026-01-01T00:00:00.000Z",
+        "updatedAt": None,
+        "start": "2026-02-01T00:00:00.000Z",
+        "end": "2026-02-01T23:59:59.000Z",
+    }
+    data.update(overrides)
+    return data

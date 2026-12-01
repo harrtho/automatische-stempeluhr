@@ -6,19 +6,22 @@
 #
 # Created on 2026-11-27
 #
-"""The ``AbsenceType`` model."""
+"""The ``AbsenceType`` and ``Absence`` models."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from types import MappingProxyType
 from typing import Any
 
 from stempeluhr._parse import (
+    opt_dt,
     opt_number,
     opt_str,
     req_bool,
+    req_dt,
     req_number,
     req_str,
     require_mapping,
@@ -40,6 +43,20 @@ _TYPE_KEYS = frozenset(
         "reduceTargetHours",
         "fillUpRestOfTheDay",
         "jobId",
+    }
+)
+
+_ABSENCE_KEYS = frozenset(
+    {
+        "type",
+        "auto",
+        "isUTC",
+        "name",
+        "jobId",
+        "createdAt",
+        "updatedAt",
+        "start",
+        "end",
     }
 )
 
@@ -123,4 +140,76 @@ class AbsenceType:
             fill_up_rest_of_the_day=req_bool(data, "fillUpRestOfTheDay", path),
             job_id=req_str(data, "jobId", path),
             extra=split_extra(data, _TYPE_KEYS),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Absence:
+    """An absence of a job (entry of ``absences``).
+
+    ``start`` and ``end`` are stored as given, without normalisation: the end
+    of a day may be ``23:59:59`` or ``23:59:00``. When ``is_utc`` is false the
+    boundary semantics of ``start`` and ``end`` are unconfirmed.
+
+    Args:
+        type_name: Free-text label of the absence type (JSON key ``type``). It
+            matches ``AbsenceType.label`` together with ``job_id`` and is not
+            an enumeration.
+        automatic: Whether the absence was created automatically (JSON key
+            ``auto``).
+        is_utc: Raw ``isUTC`` flag.
+        name: Optional name of the absence.
+        job_id: Identifier of the job the absence belongs to.
+        created_at: Creation time in UTC.
+        updated_at: Time of the last update in UTC, if any.
+        start: Start in UTC, as stored.
+        end: End in UTC, as stored.
+        extra: Unknown keys of the JSON entry. Not part of equality, hashing
+            or ``repr``.
+    """
+
+    type_name: str
+    automatic: bool
+    is_utc: bool
+    name: str | None
+    job_id: str
+    created_at: datetime
+    updated_at: datetime | None
+    start: datetime
+    end: datetime
+    extra: Mapping[str, Any] = field(
+        default_factory=lambda: MappingProxyType({}),
+        compare=False,
+        hash=False,
+        repr=False,
+    )
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any], path: str = "absences[?]") -> Absence:
+        """Build an absence from its JSON entry.
+
+        Args:
+            data: The JSON object of one ``absences`` entry.
+            path: Path of the entry, used in error messages.
+
+        Returns:
+            The parsed absence.
+
+        Raises:
+            MissingFieldError: If a required key is missing or null.
+            InvalidValueError: If ``data`` is not an object or a value has
+                the wrong type or format.
+        """
+        require_mapping(data, path)
+        return cls(
+            type_name=req_str(data, "type", path),
+            automatic=req_bool(data, "auto", path),
+            is_utc=req_bool(data, "isUTC", path),
+            name=opt_str(data, "name", path),
+            job_id=req_str(data, "jobId", path),
+            created_at=req_dt(data, "createdAt", path),
+            updated_at=opt_dt(data, "updatedAt", path),
+            start=req_dt(data, "start", path),
+            end=req_dt(data, "end", path),
+            extra=split_extra(data, _ABSENCE_KEYS),
         )
