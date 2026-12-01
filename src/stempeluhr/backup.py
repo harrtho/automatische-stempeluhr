@@ -18,6 +18,7 @@ import json
 import os
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, TypeVar
@@ -326,6 +327,67 @@ class Backup:
     def timers_for_job(self, job_id: str) -> tuple[Timer, ...]:
         """Return the timers of a job in file order."""
         return tuple(t for t in self.timers if t.job_id == job_id)
+
+    def timers_between(
+        self,
+        start: datetime,
+        end: datetime,
+        *,
+        job_id: str | None = None,
+        kind: TimerKind | None = None,
+    ) -> tuple[Timer, ...]:
+        """Return the timers that start within a time range, in file order.
+
+        A timer is selected if ``start <= timer.start < end``, so the range
+        is half-open and adjacent ranges never select a timer twice. The
+        result keeps the file order and is not sorted. Only the start of a
+        timer is looked at; its end plays no role.
+
+        If ``start >= end`` the range is empty and the result is an empty
+        tuple, no error is raised.
+
+        Overlap is deliberately not offered, because it depends on how
+        running timers and the range borders are treated. A consumer who needs
+        it can select the candidates from ``timers`` and decide for itself,
+        for example: a timer overlaps the range if ``t.start < end`` and
+        either ``t.end is None`` (running) or ``t.end > start``.
+
+        Args:
+            start: Inclusive lower bound, a timezone-aware datetime in any
+                time zone.
+            end: Exclusive upper bound, a timezone-aware datetime in any time
+                zone.
+            job_id: If given, only timers of this job are selected.
+            kind: If given, only timers of this kind are selected.
+
+        Returns:
+            The matching timers.
+
+        Raises:
+            TypeError: If ``start`` or ``end`` is not a ``datetime``.
+            ValueError: If ``start`` or ``end`` is naive (has no UTC offset).
+        """
+        for name, value in (("start", start), ("end", end)):
+            if not isinstance(value, datetime):
+                raise TypeError(f"{name} must be a datetime")
+            if value.utcoffset() is None:
+                raise ValueError(f"{name} must be timezone-aware")
+        return tuple(
+            t
+            for t in self.timers
+            if start <= t.start < end
+            and (job_id is None or t.job_id == job_id)
+            and (kind is None or t.kind is kind)
+        )
+
+    def running_timers(self) -> tuple[Timer, ...]:
+        """Return the timers without an end in file order.
+
+        These are the entries whose ``Timer.is_running`` is true, i.e.
+        ``end`` is ``None``. Pauses and timers of unknown kind are included;
+        filter on ``Timer.kind`` to narrow the result.
+        """
+        return tuple(t for t in self.timers if t.is_running)
 
     def work_plans_for_job(self, job_id: str) -> tuple[WorkPlan, ...]:
         """Return the work plans of a job in file order."""

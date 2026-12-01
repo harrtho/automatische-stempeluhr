@@ -16,6 +16,7 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from types import MappingProxyType
 
@@ -511,6 +512,145 @@ class LookupTest(unittest.TestCase):
         self.assertEqual([t.comment for t in backup.work_timers], ["t2", "t1"])
         self.assertEqual([t.comment for t in backup.pause_timers], ["p1", "p2"])
         self.assertTrue(all(t.kind is TimerKind.PAUSE for t in backup.pause_timers))
+
+
+class TimerQueryTest(unittest.TestCase):
+    """Tests for ``timers_between`` and ``running_timers``."""
+
+    @staticmethod
+    def _backup():
+        """Build a backup with timers deliberately out of order."""
+        return Backup.from_dict(
+            make_backup_dict(
+                timers=[
+                    make_timer(comment="c", startDate="2026-03-03T08:00:00.000Z"),
+                    make_timer(comment="a", startDate="2026-03-01T08:00:00.000Z"),
+                    make_timer(
+                        comment="b",
+                        type="pause",
+                        startDate="2026-03-02T08:00:00.000Z",
+                        endDate=None,
+                    ),
+                    make_timer(
+                        comment="d",
+                        jobId=OTHER_JOB_ID,
+                        startDate="2026-03-02T09:00:00.000Z",
+                        endDate=None,
+                    ),
+                    make_timer(
+                        comment="e",
+                        type="other",
+                        startDate="2026-03-02T10:00:00.000Z",
+                    ),
+                ]
+            )
+        )
+
+    @staticmethod
+    def _comments(timers):
+        """Return the comments of the given timers."""
+        return [t.comment for t in timers]
+
+    def test_range_is_half_open_and_keeps_file_order(self):
+        """The start is included, the end excluded; nothing is sorted."""
+        result = self._backup().timers_between(
+            datetime(2026, 3, 1, 8, tzinfo=UTC), datetime(2026, 3, 3, 8, tzinfo=UTC)
+        )
+        self.assertEqual(self._comments(result), ["a", "b", "d", "e"])
+
+    def test_boundaries(self):
+        """A timer exactly at ``end`` is out, exactly at ``start`` is in."""
+        backup = self._backup()
+        at = datetime(2026, 3, 3, 8, tzinfo=UTC)
+        after = backup.timers_between(at, at + timedelta(days=1))
+        self.assertEqual(self._comments(after), ["c"])
+        before = backup.timers_between(at - timedelta(days=1), at)
+        self.assertEqual(self._comments(before), ["b", "d", "e"])
+
+    def test_adjacent_ranges_do_not_overlap(self):
+        """Splitting a range at a point selects every timer exactly once."""
+        backup = self._backup()
+        low = datetime(2026, 3, 1, tzinfo=UTC)
+        mid = datetime(2026, 3, 2, 9, tzinfo=UTC)
+        high = datetime(2026, 3, 4, tzinfo=UTC)
+        both = backup.timers_between(low, mid) + backup.timers_between(mid, high)
+        self.assertEqual(sorted(self._comments(both)), ["a", "b", "c", "d", "e"])
+
+    def test_job_and_kind_filters(self):
+        """The optional filters narrow the selection and combine."""
+        backup = self._backup()
+        low = datetime(2026, 1, 1, tzinfo=UTC)
+        high = datetime(2027, 1, 1, tzinfo=UTC)
+        by_job = backup.timers_between(low, high, job_id=OTHER_JOB_ID)
+        self.assertEqual(self._comments(by_job), ["d"])
+        by_kind = backup.timers_between(low, high, kind=TimerKind.PAUSE)
+        self.assertEqual(self._comments(by_kind), ["b"])
+        both = backup.timers_between(
+            low, high, job_id=OTHER_JOB_ID, kind=TimerKind.PAUSE
+        )
+        self.assertEqual(both, ())
+        self.assertEqual(backup.timers_between(low, high, job_id="missing"), ())
+
+    def test_filters_are_keyword_only(self):
+        """``job_id`` and ``kind`` cannot be passed positionally."""
+        now = datetime(2026, 1, 1, tzinfo=UTC)
+        with self.assertRaises(TypeError):
+            self._backup().timers_between(now, now, JOB_ID)  # type: ignore[misc]
+
+    def test_non_utc_aware_datetimes_are_accepted(self):
+        """Bounds in another time zone are compared as instants."""
+        plus_two = timezone(timedelta(hours=2))
+        result = self._backup().timers_between(
+            datetime(2026, 3, 2, 10, tzinfo=plus_two),
+            datetime(2026, 3, 2, 12, tzinfo=plus_two),
+        )
+        self.assertEqual(self._comments(result), ["b", "d"])
+
+    def test_naive_datetimes_rejected(self):
+        """A naive bound raises ``ValueError`` naming the argument."""
+        aware = datetime(2026, 3, 1, tzinfo=UTC)
+        naive = datetime(2026, 3, 1)
+        backup = self._backup()
+        with self.assertRaisesRegex(ValueError, "start must be timezone-aware"):
+            backup.timers_between(naive, aware)
+        with self.assertRaisesRegex(ValueError, "end must be timezone-aware"):
+            backup.timers_between(aware, naive)
+
+    def test_non_datetime_rejected(self):
+        """A bound that is not a datetime raises ``TypeError``."""
+        aware = datetime(2026, 3, 1, tzinfo=UTC)
+        backup = self._backup()
+        with self.assertRaises(TypeError):
+            backup.timers_between("2026-03-01", aware)  # type: ignore[arg-type]
+        with self.assertRaises(TypeError):
+            backup.timers_between(aware, None)  # type: ignore[arg-type]
+
+    def test_empty_or_reversed_range_gives_empty_tuple(self):
+        """``start >= end`` selects nothing and raises nothing."""
+        backup = self._backup()
+        low = datetime(2026, 1, 1, tzinfo=UTC)
+        high = datetime(2027, 1, 1, tzinfo=UTC)
+        self.assertEqual(backup.timers_between(low, low), ())
+        self.assertEqual(backup.timers_between(high, low), ())
+
+    def test_no_timers(self):
+        """An empty backup gives empty tuples."""
+        backup = Backup.from_dict(make_backup_dict(timers=[]))
+        now = datetime(2026, 1, 1, tzinfo=UTC)
+        self.assertEqual(backup.timers_between(now, now + timedelta(days=1)), ())
+        self.assertEqual(backup.running_timers(), ())
+
+    def test_running_timers(self):
+        """Timers without an end are returned in file order, any kind."""
+        backup = self._backup()
+        self.assertEqual(self._comments(backup.running_timers()), ["b", "d"])
+
+    def test_results_are_tuples(self):
+        """Both queries return tuples."""
+        backup = self._backup()
+        now = datetime(2026, 1, 1, tzinfo=UTC)
+        self.assertIsInstance(backup.timers_between(now, now), tuple)
+        self.assertIsInstance(backup.running_timers(), tuple)
 
 
 class ValidateTest(unittest.TestCase):
