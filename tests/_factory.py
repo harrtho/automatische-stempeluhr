@@ -102,3 +102,23 @@ def make_preference(**overrides: Any) -> dict[str, Any]:
     }
     data.update(overrides)
     return data
+
+
+def make_job(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic ``jobs`` entry.
+
+    Args:
+        **overrides: Keys replacing or extending the default entry.
+
+    Returns:
+        A new dict in the JSON shape of the backup file.
+    """
+    data: dict[str, Any] = {
+        "exportId": JOB_ID,
+        "name": "Job A",
+        "colorHex": "#000000",
+        "isActive": True,
+        "createdAt": "2026-01-01T00:00:00.000Z",
+    }
+    data.update(overrides)
+    return data
