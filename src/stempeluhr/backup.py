@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
@@ -27,6 +27,7 @@ from stempeluhr.enums import TimerKind
 from stempeluhr.errors import (
     BackupFileError,
     InvalidValueError,
+    UnresolvedReferenceError,
 )
 from stempeluhr.models.absence import Absence, AbsenceType
 from stempeluhr.models.contingent import Contingent
@@ -86,14 +87,27 @@ def _empty() -> Mapping[str, Any]:
     return MappingProxyType({})
 
 
+def _unresolved(path: str, kind: str) -> UnresolvedReferenceError:
+    """Build the error for a dangling reference.
+
+    Args:
+        path: Path of the referencing value.
+        kind: What was referenced, e.g. ``job``.
+
+    Returns:
+        The error, ready to be raised by the caller.
+    """
+    return UnresolvedReferenceError(f"unresolved {kind} reference", path)
+
+
 @dataclass(frozen=True, slots=True)
 class Backup:
     """A whole backup file, read-only.
 
     Collections are tuples in file order; nothing is sorted. Loading never
-    checks references between entries (a ``jobId`` may dangle).
-    The lookups use indexes built once on creation. For duplicate ids or keys the
-    first entry in file order wins.
+    checks references between entries (a ``jobId`` may dangle); call
+    ``validate`` for that. The lookups use indexes built once on creation. For
+    duplicate ids or keys the first entry in file order wins.
 
     Timers of an unknown kind appear only in ``timers``, not in ``work_timers``
     or ``pause_timers``.
@@ -336,6 +350,64 @@ class Backup:
         Timers of unknown kind are not included.
         """
         return tuple(t for t in self.timers if t.kind is TimerKind.PAUSE)
+
+    def validate(self) -> None:
+        """Check the references between entries.
+
+        Checked are the ``jobId`` of work plans, absences, absence types,
+        timers, locations and contingents, a non-null ``jobId`` of preferences,
+        ``Timer.location_id`` (when set), ``Absence.type_name`` and
+        ``Contingent.absence_type_name`` with its ignored names, the latter
+        three against the absence types of the same job.
+
+        Raises:
+            UnresolvedReferenceError: At the first dangling reference, in the
+                order of the checks above. The path looks like
+                ``timers[3].jobId``; the message names only the kind of
+                reference, never an id or value.
+        """
+        jobs = self._jobs_by_id
+        owned: tuple[
+            tuple[
+                str,
+                Sequence[
+                    WorkPlan | Absence | AbsenceType | Timer | Location | Contingent
+                ],
+            ],
+            ...,
+        ] = (
+            ("workPlans", self.work_plans),
+            ("absences", self.absences),
+            ("absenceTypes", self.absence_types),
+            ("timers", self.timers),
+            ("locations", self.locations),
+            ("contingents", self.contingents),
+        )
+        for key, entries in owned:
+            for index, entry in enumerate(entries):
+                if entry.job_id not in jobs:
+                    raise _unresolved(f"{key}[{index}].jobId", "job")
+        for index, preference in enumerate(self.preferences):
+            if preference.job_id is not None and preference.job_id not in jobs:
+                raise _unresolved(f"preferences[{index}].jobId", "job")
+        for index, timer in enumerate(self.timers):
+            location_id = timer.location_id
+            if location_id is not None and location_id not in self._locations_by_id:
+                raise _unresolved(f"timers[{index}].locationId", "location")
+        types = self._absence_types_by_key
+        for index, absence in enumerate(self.absences):
+            if (absence.type_name, absence.job_id) not in types:
+                raise _unresolved(f"absences[{index}].type", "absence type")
+        for index, contingent in enumerate(self.contingents):
+            path = f"contingents[{index}]"
+            if (contingent.absence_type_name, contingent.job_id) not in types:
+                raise _unresolved(path + ".absenceTypeName", "absence type")
+            for position, name in enumerate(contingent.ignored_absence_type_names):
+                if (name, contingent.job_id) not in types:
+                    raise _unresolved(
+                        f"{path}.ignoredAbsenceTypeNames[{position}]",
+                        "absence type",
+                    )
 
 
 def load_backup(path: str | os.PathLike[str]) -> Backup:

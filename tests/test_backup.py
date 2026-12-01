@@ -24,8 +24,10 @@ from stempeluhr.enums import TimerKind
 from stempeluhr.errors import (
     BackupError,
     BackupFileError,
+    BackupFormatError,
     InvalidValueError,
     MissingFieldError,
+    UnresolvedReferenceError,
 )
 from stempeluhr.models.job import Job
 from tests._factory import (
@@ -34,6 +36,7 @@ from tests._factory import (
     make_absence,
     make_absence_type,
     make_backup_dict,
+    make_backup_info,
     make_contingent,
     make_job,
     make_location,
@@ -508,6 +511,122 @@ class LookupTest(unittest.TestCase):
         self.assertEqual([t.comment for t in backup.work_timers], ["t2", "t1"])
         self.assertEqual([t.comment for t in backup.pause_timers], ["p1", "p2"])
         self.assertTrue(all(t.kind is TimerKind.PAUSE for t in backup.pause_timers))
+
+
+class ValidateTest(unittest.TestCase):
+    """Tests for ``Backup.validate``."""
+
+    def assert_unresolved(self, data, path):
+        """Assert that validation fails at a path without leaking values.
+
+        Args:
+            data: The backup as a dict.
+            path: Expected path of the dangling reference.
+        """
+        backup = Backup.from_dict(data)
+        with self.assertRaises(UnresolvedReferenceError) as ctx:
+            backup.validate()
+        self.assertEqual(ctx.exception.path, path)
+        self.assertIsInstance(ctx.exception, BackupFormatError)
+        message = str(ctx.exception)
+        for value in (JOB_ID, OTHER_JOB_ID, LOCATION_ID, "Missing"):
+            self.assertNotIn(value, message)
+
+    def test_consistent_backup_passes(self):
+        """A consistent backup validates."""
+        self.assertIsNone(Backup.from_dict(make_backup_dict()).validate())
+
+    def test_empty_collections_pass(self):
+        """A backup without any collections validates."""
+        self.assertIsNone(Backup.from_dict(make_backup_info()).validate())
+
+    def test_global_preference_passes(self):
+        """A preference without a job id validates."""
+        data = make_backup_dict(preferences=[make_preference(jobId=None)])
+        Backup.from_dict(data).validate()
+
+    def test_dangling_job_references(self):
+        """An unknown ``jobId`` is reported for every collection."""
+        cases = {
+            "workPlans": make_work_plan(jobId=OTHER_JOB_ID),
+            "absences": make_absence(jobId=OTHER_JOB_ID),
+            "absenceTypes": make_absence_type(jobId=OTHER_JOB_ID),
+            "timers": make_timer(jobId=OTHER_JOB_ID),
+            "locations": make_location(jobId=OTHER_JOB_ID),
+            "contingents": make_contingent(jobId=OTHER_JOB_ID),
+            "preferences": make_preference(jobId=OTHER_JOB_ID),
+        }
+        for key, entry in cases.items():
+            data = make_backup_dict()
+            data[key] = [*copy.deepcopy(data[key]), entry]
+            self.assert_unresolved(data, f"{key}[1].jobId")
+
+    def test_timer_path_index(self):
+        """The reported path carries the index of the faulty timer."""
+        data = make_backup_dict(
+            timers=[make_timer(), make_timer(), make_timer(), make_timer(jobId="x")]
+        )
+        self.assert_unresolved(data, "timers[3].jobId")
+
+    def test_dangling_timer_location(self):
+        """An unknown timer location is reported."""
+        data = make_backup_dict(timers=[make_timer(locationId="missing")])
+        self.assert_unresolved(data, "timers[0].locationId")
+
+    def test_timer_without_location_passes(self):
+        """A timer without a location validates."""
+        Backup.from_dict(make_backup_dict(timers=[make_timer()])).validate()
+
+    def test_dangling_absence_type(self):
+        """An unknown absence type of an absence is reported."""
+        data = make_backup_dict(absences=[make_absence(type="Missing")])
+        self.assert_unresolved(data, "absences[0].type")
+
+    def test_absence_type_of_other_job(self):
+        """An absence type of another job does not resolve."""
+        data = make_backup_dict(
+            jobs=[make_job(), make_job(exportId=OTHER_JOB_ID)],
+            absences=[make_absence(jobId=OTHER_JOB_ID)],
+        )
+        self.assert_unresolved(data, "absences[0].type")
+
+    def test_dangling_contingent_absence_type(self):
+        """An unknown absence type of a contingent is reported."""
+        data = make_backup_dict(
+            contingents=[make_contingent(absenceTypeName="Missing")]
+        )
+        self.assert_unresolved(data, "contingents[0].absenceTypeName")
+
+    def test_dangling_ignored_absence_type(self):
+        """An unknown ignored absence type is reported with its index."""
+        data = make_backup_dict(
+            contingents=[
+                make_contingent(ignoredAbsenceTypeNames=["Vacation A", "Missing"])
+            ]
+        )
+        self.assert_unresolved(data, "contingents[0].ignoredAbsenceTypeNames[1]")
+
+    def test_dangling_contingent_job_id(self):
+        """An unknown ``jobId`` of a contingent is reported."""
+        data = make_backup_dict(contingents=[make_contingent(jobId=OTHER_JOB_ID)])
+        self.assert_unresolved(data, "contingents[0].jobId")
+
+    def test_duplicate_absence_type_labels_pass(self):
+        """Duplicate absence type labels are not an error."""
+        data = make_backup_dict(
+            absenceTypes=[
+                make_absence_type(colorHex="#111111"),
+                make_absence_type(colorHex="#222222"),
+            ]
+        )
+        Backup.from_dict(data).validate()
+
+    def test_valid_ignored_absence_type_passes(self):
+        """A known ignored absence type validates."""
+        data = make_backup_dict(
+            contingents=[make_contingent(ignoredAbsenceTypeNames=["Vacation A"])]
+        )
+        Backup.from_dict(data).validate()
 
 
 if __name__ == "__main__":
