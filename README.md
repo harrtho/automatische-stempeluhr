@@ -113,6 +113,59 @@ running = backup.running_timers()  # timers without an end
 Overlap is left to the consumer: a timer overlaps the range if `t.start < end`
 and either `t.end is None` or `t.end > start`.
 
+## Net working time
+
+The library does not calculate durations. This function can be copied into a
+consumer script:
+
+```python
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from stempeluhr import Backup, TimerKind
+
+
+def net_working_time(
+    backup: Backup, job_id: str, start: datetime, end: datetime
+) -> timedelta:
+    """Net time of the finished work timers that start in [start, end)."""
+    pauses = [
+        (t.start, t.end)
+        for t in backup.timers_for_job(job_id)
+        if t.is_pause and t.end is not None
+    ]
+    total = timedelta()
+    for timer in backup.timers_between(start, end, job_id=job_id, kind=TimerKind.TIMER):
+        if timer.end is None:  # still running
+            continue
+        total += timer.end - timer.start
+        for pause_start, pause_end in pauses:
+            overlap = min(timer.end, pause_end) - max(timer.start, pause_start)
+            total -= max(overlap, timedelta())
+    return total
+
+
+berlin = ZoneInfo("Europe/Berlin")
+march_net = net_working_time(
+    backup,
+    backup.jobs[0].job_id,
+    datetime(2026, 3, 1, tzinfo=berlin),
+    datetime(2026, 4, 1, tzinfo=berlin),
+)
+```
+
+Check that these choices fit your evaluation:
+
+- A work timer counts completely in the range in which it starts, even if it ends
+  later.
+- Only the part of a pause that overlaps a work timer is subtracted.
+- Work timers of a job are assumed not to overlap each other, and neither are its
+  pauses.
+- Running timers, running pauses and timers of unknown kind are ignored.
+
+Pass bounds in your local time zone, so that days and months begin at local
+midnight. On Windows, `zoneinfo` needs the `tzdata` package.
+
 ## Copying and serializing
 
 `Backup` and all models can be pickled, deep-copied and converted with
