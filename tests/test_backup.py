@@ -20,6 +20,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from stempeluhr.backup import Backup, load_backup
+from stempeluhr.enums import TimerKind
 from stempeluhr.errors import (
     BackupError,
     BackupFileError,
@@ -38,6 +39,7 @@ from tests._factory import (
     make_location,
     make_preference,
     make_timer,
+    make_work_plan,
 )
 
 OTHER_JOB_ID = "00000000-0000-0000-0000-000000000002"
@@ -347,6 +349,9 @@ class ImmutabilityTest(unittest.TestCase):
         """Collections and filtered views are tuples."""
         for name in MODELLED + RAW:
             self.assertIsInstance(getattr(self.backup, name), tuple, name)
+        self.assertIsInstance(self.backup.work_timers, tuple)
+        self.assertIsInstance(self.backup.pause_timers, tuple)
+        self.assertIsInstance(self.backup.timers_for_job(JOB_ID), tuple)
 
     def test_indexes_are_read_only(self):
         """The lookup indexes cannot be modified."""
@@ -464,6 +469,45 @@ class LookupTest(unittest.TestCase):
         self.assertEqual(backup.preference("preference.a", JOB_ID).value, "2")
         self.assertIsNone(backup.preference("preference.a", OTHER_JOB_ID))
         self.assertIsNone(backup.preference("other"))
+
+    def test_for_job_lookups(self):
+        """The per-job lookups return only entries of that job."""
+        backup = Backup.from_dict(
+            make_backup_dict(
+                timers=[
+                    make_timer(comment="a"),
+                    make_timer(jobId=OTHER_JOB_ID, comment="b"),
+                    make_timer(comment="c"),
+                ],
+                workPlans=[make_work_plan(), make_work_plan(jobId=OTHER_JOB_ID)],
+                absences=[make_absence(), make_absence(jobId=OTHER_JOB_ID)],
+            )
+        )
+        self.assertEqual([t.comment for t in backup.timers_for_job(JOB_ID)], ["a", "c"])
+        self.assertEqual(len(backup.timers_for_job(OTHER_JOB_ID)), 1)
+        self.assertEqual(backup.timers_for_job("missing"), ())
+        self.assertEqual(len(backup.work_plans_for_job(OTHER_JOB_ID)), 1)
+        self.assertEqual(len(backup.absences_for_job(JOB_ID)), 1)
+
+    def test_work_and_pause_timers_keep_file_order(self):
+        """Timers are split by kind without being sorted."""
+        backup = Backup.from_dict(
+            make_backup_dict(
+                timers=[
+                    make_timer(comment="t2", startDate="2026-03-05T08:00:00.000Z"),
+                    make_timer(type="pause", comment="p1"),
+                    make_timer(comment="t1", startDate="2026-03-01T08:00:00.000Z"),
+                    make_timer(type="pause", comment="p2"),
+                    make_timer(type="other", comment="x"),
+                ]
+            )
+        )
+        self.assertEqual(
+            [t.comment for t in backup.timers], ["t2", "p1", "t1", "p2", "x"]
+        )
+        self.assertEqual([t.comment for t in backup.work_timers], ["t2", "t1"])
+        self.assertEqual([t.comment for t in backup.pause_timers], ["p1", "p2"])
+        self.assertTrue(all(t.kind is TimerKind.PAUSE for t in backup.pause_timers))
 
 
 if __name__ == "__main__":

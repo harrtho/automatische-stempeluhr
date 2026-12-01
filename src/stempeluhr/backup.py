@@ -23,6 +23,7 @@ from types import MappingProxyType
 from typing import Any, TypeVar
 
 from stempeluhr._parse import req_list, require_mapping, split_extra
+from stempeluhr.enums import TimerKind
 from stempeluhr.errors import (
     BackupFileError,
     InvalidValueError,
@@ -93,6 +94,9 @@ class Backup:
     checks references between entries (a ``jobId`` may dangle).
     The lookups use indexes built once on creation. For duplicate ids or keys the
     first entry in file order wins.
+
+    Timers of an unknown kind appear only in ``timers``, not in ``work_timers``
+    or ``pause_timers``.
 
     Instances are not picklable or deep-copyable, because the indexes and
     ``extra`` are ``MappingProxyType`` objects. ``copy.copy`` and
@@ -304,6 +308,34 @@ class Backup:
                 preference.
         """
         return self._preferences_by_key.get((key, job_id))
+
+    def timers_for_job(self, job_id: str) -> tuple[Timer, ...]:
+        """Return the timers of a job in file order."""
+        return tuple(t for t in self.timers if t.job_id == job_id)
+
+    def work_plans_for_job(self, job_id: str) -> tuple[WorkPlan, ...]:
+        """Return the work plans of a job in file order."""
+        return tuple(w for w in self.work_plans if w.job_id == job_id)
+
+    def absences_for_job(self, job_id: str) -> tuple[Absence, ...]:
+        """Return the absences of a job in file order."""
+        return tuple(a for a in self.absences if a.job_id == job_id)
+
+    @property
+    def work_timers(self) -> tuple[Timer, ...]:
+        """The timers of kind ``TimerKind.TIMER`` in file order.
+
+        Timers of unknown kind are not included.
+        """
+        return tuple(t for t in self.timers if t.kind is TimerKind.TIMER)
+
+    @property
+    def pause_timers(self) -> tuple[Timer, ...]:
+        """The timers of kind ``TimerKind.PAUSE`` in file order.
+
+        Timers of unknown kind are not included.
+        """
+        return tuple(t for t in self.timers if t.kind is TimerKind.PAUSE)
 
 
 def load_backup(path: str | os.PathLike[str]) -> Backup:
