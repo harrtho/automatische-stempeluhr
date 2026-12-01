@@ -6,18 +6,23 @@
 #
 # Created on 2026-11-27
 #
-"""The ``MonthDay``, ``WorkDay`` and ``WorkPlanOptions`` models."""
+"""The ``MonthDay``, ``WorkDay``, ``WorkPlanOptions`` and ``WorkPlan`` models."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from types import MappingProxyType
 from typing import Any
 
 from stempeluhr._parse import (
     child_path,
     freeze,
+    opt_dt,
+    opt_str,
+    req_bool,
+    req_dt,
     req_int,
     req_list,
     req_number,
@@ -25,12 +30,37 @@ from stempeluhr._parse import (
     require_mapping,
     split_extra,
 )
-from stempeluhr.enums import Weekday
+from stempeluhr.enums import Weekday, WorkPlanType
 from stempeluhr.errors import InvalidValueError
 
 _MONTH_DAY_KEYS = frozenset({"day", "month"})
 
 _WORK_DAY_KEYS = frozenset({"weekday", "hours", "pauses"})
+
+_OPTION_KEYS = frozenset(
+    {
+        "dayCount",
+        "days",
+        "hours",
+        "criticalMaxHoursPerDay",
+        "hourlyWage",
+        "monthlySalary",
+        "halfAbsenceDays",
+    }
+)
+
+_WORK_PLAN_KEYS = _OPTION_KEYS | frozenset(
+    {
+        "name",
+        "type",
+        "start",
+        "end",
+        "checkPauseOnLaunch",
+        "startOfDay",
+        "pauses",
+        "jobId",
+    }
+)
 
 
 def _freeze_pauses(data: Mapping[str, Any], path: str) -> tuple[Mapping[str, Any], ...]:
@@ -228,3 +258,76 @@ class WorkPlanOptions:
             if day.weekday is weekday:
                 return day.hours
         return None
+
+
+@dataclass(frozen=True, slots=True)
+class WorkPlan:
+    """A work plan of a job (entry of ``workPlans``).
+
+    Args:
+        name: Optional name of the plan. The key is not part of the confirmed
+            schema, so it is optional.
+        work_plan_type: Type as enumeration, ``UNKNOWN`` for unrecognised values.
+        work_plan_type_raw: The raw ``type`` string.
+        start: Start of the plan in UTC.
+        end: End of the plan in UTC, ``None`` for an open-ended plan.
+        check_pause_on_launch: Raw ``checkPauseOnLaunch`` flag.
+        start_of_day: Raw ``startOfDay`` integer. Its unit is unconfirmed and
+            it is never converted.
+        options: The options, built from the flat keys of the entry.
+        pauses: Raw pause objects of the plan as frozen mappings. Their shape
+            is unknown. Not part of hashing.
+        job_id: Identifier of the job the plan belongs to.
+        extra: Unknown keys of the JSON entry. The option keys are consumed by
+            ``options`` and not listed here. Not part of equality, hashing or
+            ``repr``.
+    """
+
+    name: str | None
+    work_plan_type: WorkPlanType
+    work_plan_type_raw: str
+    start: datetime
+    end: datetime | None
+    check_pause_on_launch: bool
+    start_of_day: int
+    options: WorkPlanOptions
+    pauses: tuple[Mapping[str, Any], ...] = field(hash=False)
+    job_id: str
+    extra: Mapping[str, Any] = field(
+        default_factory=lambda: MappingProxyType({}),
+        compare=False,
+        hash=False,
+        repr=False,
+    )
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any], path: str = "workPlans[?]") -> WorkPlan:
+        """Build a work plan from its JSON entry.
+
+        Args:
+            data: The JSON object of one ``workPlans`` entry.
+            path: Path of the entry, used in error messages.
+
+        Returns:
+            The parsed work plan.
+
+        Raises:
+            MissingFieldError: If a required key is missing or null.
+            InvalidValueError: If ``data`` is not an object or a value has
+                the wrong type or format.
+        """
+        require_mapping(data, path)
+        raw_type = req_str(data, "type", path)
+        return cls(
+            name=opt_str(data, "name", path),
+            work_plan_type=WorkPlanType.from_raw(raw_type, child_path(path, "type")),
+            work_plan_type_raw=raw_type,
+            start=req_dt(data, "start", path),
+            end=opt_dt(data, "end", path),
+            check_pause_on_launch=req_bool(data, "checkPauseOnLaunch", path),
+            start_of_day=req_int(data, "startOfDay", path),
+            options=WorkPlanOptions.from_dict(data, path),
+            pauses=_freeze_pauses(data, path),
+            job_id=req_str(data, "jobId", path),
+            extra=split_extra(data, _WORK_PLAN_KEYS),
+        )

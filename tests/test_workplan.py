@@ -6,17 +6,18 @@
 #
 # Created on 2026-11-27
 #
-"""Tests for the MonthDay, WorkDay and WorkPlanOptions models."""
+"""Tests for the MonthDay, WorkDay, WorkPlanOptions and WorkPlan models."""
 
 from __future__ import annotations
 
 import unittest
 from dataclasses import FrozenInstanceError
+from datetime import UTC, datetime
 
-from stempeluhr.enums import Weekday
+from stempeluhr.enums import Weekday, WorkPlanType
 from stempeluhr.errors import InvalidValueError, MissingFieldError
-from stempeluhr.models.workplan import MonthDay, WorkDay, WorkPlanOptions
-from tests._factory import make_work_day, make_work_plan
+from stempeluhr.models.workplan import MonthDay, WorkDay, WorkPlan, WorkPlanOptions
+from tests._factory import JOB_ID, make_work_day, make_work_plan
 
 
 class MonthDayTest(unittest.TestCase):
@@ -224,6 +225,129 @@ class WorkPlanOptionsTest(unittest.TestCase):
                             make_work_plan(**{key: bad}), "workPlans[0]"
                         )
                     self.assertEqual(ctx.exception.path, "workPlans[0]." + key)
+
+
+class WorkPlanTest(unittest.TestCase):
+    """Tests for ``WorkPlan.from_dict`` and the resulting model."""
+
+    def test_happy_path_flat_to_grouped(self):
+        """Flat JSON option keys are grouped into ``options``."""
+        plan = WorkPlan.from_dict(
+            make_work_plan(name="Plan A", end="2026-12-31T23:59:59.000Z", startOfDay=3)
+        )
+        self.assertEqual(plan.name, "Plan A")
+        self.assertIs(plan.work_plan_type, WorkPlanType.FIXED_WEEK)
+        self.assertEqual(plan.work_plan_type_raw, "fixedWeek")
+        self.assertEqual(plan.start, datetime(2026, 1, 1, tzinfo=UTC))
+        self.assertEqual(plan.end, datetime(2026, 12, 31, 23, 59, 59, tzinfo=UTC))
+        self.assertFalse(plan.check_pause_on_launch)
+        self.assertEqual(plan.start_of_day, 3)
+        self.assertEqual(plan.job_id, JOB_ID)
+        self.assertEqual(plan.pauses, ())
+        opts = plan.options
+        self.assertEqual(opts.day_count, 2)
+        self.assertEqual(opts.hours, 16.0)
+        self.assertEqual(opts.critical_max_hours_per_day, 10.0)
+        self.assertEqual(opts.hourly_wage, 10.0)
+        self.assertEqual(opts.monthly_salary, 1000.0)
+        self.assertEqual(
+            [d.weekday for d in opts.days], [Weekday.MONDAY, Weekday.TUESDAY]
+        )
+        self.assertEqual(opts.half_absence_days, (MonthDay(month=12, day=24),))
+        self.assertEqual(len(plan.extra), 0)
+
+    def test_open_ended(self):
+        """A null or missing end becomes ``None``."""
+        self.assertIsNone(WorkPlan.from_dict(make_work_plan()).end)
+        data = make_work_plan()
+        del data["end"]
+        self.assertIsNone(WorkPlan.from_dict(data).end)
+
+    def test_name_optional(self):
+        """The name may be missing."""
+        self.assertIsNone(WorkPlan.from_dict(make_work_plan()).name)
+
+    def test_unknown_type(self):
+        """An unknown type keeps its raw string."""
+        plan = WorkPlan.from_dict(make_work_plan(type="flexible"))
+        self.assertIs(plan.work_plan_type, WorkPlanType.UNKNOWN)
+        self.assertEqual(plan.work_plan_type_raw, "flexible")
+
+    def test_plan_pauses_raw_and_frozen(self):
+        """Plan pauses are kept as raw, read-only records."""
+        plan = WorkPlan.from_dict(make_work_plan(pauses=[{"x": 1}]))
+        self.assertEqual(plan.pauses[0]["x"], 1)
+        with self.assertRaises(TypeError):
+            plan.pauses[0]["x"] = 2  # type: ignore[index]
+
+    def test_non_dict_plan_pause(self):
+        """A non-object plan pause raises with its index."""
+        with self.assertRaises(InvalidValueError) as ctx:
+            WorkPlan.from_dict(make_work_plan(pauses=["x"]), "workPlans[0]")
+        self.assertEqual(ctx.exception.path, "workPlans[0].pauses[0]")
+
+    def test_extra_excludes_known_and_option_keys(self):
+        """``extra`` holds only the unknown keys, read-only."""
+        plan = WorkPlan.from_dict(make_work_plan(futureKey={"a": 1}))
+        self.assertEqual(set(plan.extra), {"futureKey"})
+        self.assertEqual(plan.extra["futureKey"]["a"], 1)
+        with self.assertRaises(TypeError):
+            plan.extra["futureKey"] = 1  # type: ignore[index]
+
+    def test_option_errors_keep_the_plan_path(self):
+        """An error in the options reports the path below the plan."""
+        days = [make_work_day(), make_work_day()]
+        del days[1]["hours"]
+        with self.assertRaises(MissingFieldError) as ctx:
+            WorkPlan.from_dict(make_work_plan(days=days), "workPlans[0]")
+        self.assertEqual(ctx.exception.path, "workPlans[0].days[1].hours")
+
+    def test_missing_job_id(self):
+        """``jobId`` is required."""
+        data = make_work_plan()
+        del data["jobId"]
+        with self.assertRaises(MissingFieldError) as ctx:
+            WorkPlan.from_dict(data, "workPlans[0]")
+        self.assertEqual(ctx.exception.path, "workPlans[0].jobId")
+
+    def test_not_an_object(self):
+        """A non-object entry is rejected."""
+        with self.assertRaises(InvalidValueError):
+            WorkPlan.from_dict([], "workPlans[0]")  # type: ignore[arg-type]
+
+    def test_invalid_start_and_end(self):
+        """Unusable start and end values are rejected."""
+        for key in ("start", "end"):
+            for bad in ("not a date", "2026-01-01", 5):
+                with self.subTest(key=key, bad=bad):
+                    with self.assertRaises(InvalidValueError) as ctx:
+                        WorkPlan.from_dict(make_work_plan(**{key: bad}), "workPlans[0]")
+                    self.assertEqual(ctx.exception.path, "workPlans[0]." + key)
+
+    def test_frozen(self):
+        """Neither the plan nor its options can be modified."""
+        plan = WorkPlan.from_dict(make_work_plan())
+        with self.assertRaises(FrozenInstanceError):
+            plan.name = "other"  # type: ignore[misc]
+        with self.assertRaises(FrozenInstanceError):
+            plan.options.day_count = 1  # type: ignore[misc]
+
+    def test_equality_ignores_extra(self):
+        """Equality includes pauses but ignores ``extra``."""
+        plan = WorkPlan.from_dict(make_work_plan(pauses=[{"x": 1}]))
+        same = WorkPlan.from_dict(make_work_plan(pauses=[{"x": 1}], extraKey=1))
+        self.assertEqual(plan, same)
+        self.assertNotEqual(plan, WorkPlan.from_dict(make_work_plan(pauses=[{"x": 2}])))
+
+    def test_hashable(self):
+        """Work plan models are hashable despite raw pauses."""
+        plan = WorkPlan.from_dict(make_work_plan(pauses=[{"x": 1}]))
+        same = WorkPlan.from_dict(make_work_plan(pauses=[{"x": 1}], extraKey=1))
+        self.assertEqual(hash(plan), hash(same))
+        self.assertEqual(len({plan, same}), 1)
+        day = WorkDay.from_dict(make_work_day(pauses=[{"x": 1}]))
+        self.assertIsInstance(hash(day), int)
+        self.assertIsInstance(hash(MonthDay(1, 1)), int)
 
 
 if __name__ == "__main__":
