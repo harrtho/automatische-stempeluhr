@@ -268,3 +268,18 @@ uv build                      # sdist and wheel
 
 Tests use synthetic data only. GitHub Actions runs the same checks on Python
 3.11 to 3.15 and checks the built distribution.
+
+### Publishing
+
+The version comes from the Git tag, so commit all changes and tag the release
+before building. Publishing needs an API token in the `UV_PUBLISH_TOKEN`
+environment variable. PyPI and TestPyPI use separate tokens.
+
+```sh
+git tag -a v0.1.0 -m "v0.1.0"
+uv build --clear                  # remove old files from dist/ and build
+uv run --only-group publish twine check --strict dist/*
+uv publish --index testpypi       # optional test upload
+uv publish                        # upload to PyPI
+git push origin v0.1.0
+```
