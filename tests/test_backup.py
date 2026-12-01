@@ -15,7 +15,9 @@ import dataclasses
 import json
 import os
 import tempfile
+import types
 import unittest
+import unittest.mock
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from types import MappingProxyType
@@ -308,6 +310,146 @@ class LoadingTest(TempDirTestCase):
         )
         backup = Backup.from_dict(data)
         self.assertEqual(len(backup.timers), 1)
+
+
+class MaxBytesTest(TempDirTestCase):
+    """Tests for the ``max_bytes`` limit of the loaders."""
+
+    @staticmethod
+    def _text(**overrides):
+        """Return a compact JSON document of a synthetic backup."""
+        return json.dumps(
+            make_backup_dict(**overrides), separators=(",", ":"), ensure_ascii=False
+        )
+
+    def test_none_means_no_limit(self):
+        """Without a limit, behaviour is unchanged."""
+        text = self._text()
+        path = self.write("backup.json", text.encode("utf-8"))
+        expected = Backup.from_dict(make_backup_dict())
+        self.assertEqual(Backup.from_json(text, max_bytes=None), expected)
+        self.assertEqual(Backup.from_file(path, max_bytes=None), expected)
+        self.assertEqual(load_backup(path, max_bytes=None), expected)
+
+    def test_exactly_at_limit_is_accepted(self):
+        """A document of exactly ``max_bytes`` bytes loads."""
+        text = self._text()
+        raw = text.encode("utf-8")
+        path = self.write("backup.json", raw)
+        expected = Backup.from_dict(make_backup_dict())
+        self.assertEqual(Backup.from_json(text, max_bytes=len(raw)), expected)
+        self.assertEqual(Backup.from_json(raw, max_bytes=len(raw)), expected)
+        self.assertEqual(Backup.from_file(path, max_bytes=len(raw)), expected)
+        self.assertEqual(load_backup(path, max_bytes=len(raw)), expected)
+
+    def test_one_over_limit_is_rejected(self):
+        """A document one byte over the limit raises ``BackupFileError``."""
+        text = self._text()
+        raw = text.encode("utf-8")
+        path = self.write("backup.json", raw)
+        limit = len(raw) - 1
+        calls = (
+            lambda: Backup.from_json(text, max_bytes=limit),
+            lambda: Backup.from_json(raw, max_bytes=limit),
+            lambda: Backup.from_file(path, max_bytes=limit),
+            lambda: load_backup(path, max_bytes=limit),
+        )
+        for call in calls:
+            with self.assertRaises(BackupFileError) as ctx:
+                call()
+            self.assertIn("max_bytes", str(ctx.exception))
+
+    def test_multibyte_characters_count_as_bytes(self):
+        """The limit counts UTF-8 bytes, not characters."""
+        text = self._text(device="ä€\U0001f600")
+        raw = text.encode("utf-8")
+        self.assertGreater(len(raw), len(text))
+        path = self.write("backup.json", raw)
+        self.assertEqual(
+            Backup.from_json(text, max_bytes=len(raw)).info.device, "ä€\U0001f600"
+        )
+        self.assertEqual(
+            Backup.from_file(path, max_bytes=len(raw)).info.device, "ä€\U0001f600"
+        )
+        with self.assertRaises(BackupFileError):
+            Backup.from_json(text, max_bytes=len(text))
+        with self.assertRaises(BackupFileError):
+            Backup.from_json(text, max_bytes=len(raw) - 1)
+        with self.assertRaises(BackupFileError):
+            Backup.from_file(path, max_bytes=len(raw) - 1)
+
+    def test_bom_counts_towards_file_limit(self):
+        """A byte order mark is part of the file size."""
+        raw = b"\xef\xbb\xbf" + self._text().encode("utf-8")
+        path = self.write("bom.json", raw)
+        self.assertEqual(len(Backup.from_file(path, max_bytes=len(raw)).jobs), 1)
+        with self.assertRaises(BackupFileError):
+            Backup.from_file(path, max_bytes=len(raw) - 1)
+
+    def test_lone_surrogate_does_not_hide_size_check(self):
+        """A string that cannot be encoded strictly is still measured."""
+        with self.assertRaises(BackupFileError) as ctx:
+            Backup.from_json('"\ud800"', max_bytes=2)
+        self.assertIn("max_bytes", str(ctx.exception))
+
+    def test_growing_file_cannot_defeat_the_limit(self):
+        """Only ``max_bytes + 1`` bytes are read even if the size lies."""
+        raw = self._text().encode("utf-8")
+        path = self.write("grown.json", raw)
+        limit = len(raw) - 1
+        real = os.fstat
+
+        def small(fd):
+            """Report a size within the limit, like before the file grew."""
+            result = real(fd)
+            return os.stat_result((result.st_mode, *result[1:6], 1, *result[7:]))
+
+        with (
+            unittest.mock.patch("stempeluhr.backup.os.fstat", small),
+            self.assertRaises(BackupFileError) as ctx,
+        ):
+            Backup.from_file(path, max_bytes=limit)
+        self.assertIn("max_bytes", str(ctx.exception))
+
+    def test_read_is_bounded(self):
+        """The file is read in one call of at most ``max_bytes + 1`` bytes."""
+        opened = unittest.mock.mock_open(read_data=b" " * 1000)
+        with (
+            unittest.mock.patch.object(Path, "open", opened),
+            unittest.mock.patch(
+                "stempeluhr.backup.os.fstat",
+                return_value=types.SimpleNamespace(st_size=0),
+            ),
+            self.assertRaises(BackupFileError),
+        ):
+            Backup.from_file(self.dir / "big.json", max_bytes=10)
+        opened.return_value.read.assert_called_once_with(11)
+
+    def test_invalid_max_bytes(self):
+        """Zero and negative limits raise ``ValueError``, other types ``TypeError``."""
+        path = self.write("backup.json", self._text().encode("utf-8"))
+        loaders = (
+            lambda m: Backup.from_json("{}", max_bytes=m),
+            lambda m: Backup.from_file(path, max_bytes=m),
+            lambda m: load_backup(path, max_bytes=m),
+        )
+        for load in loaders:
+            for bad in (0, -1):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    load(bad)
+            for bad in (True, False, 1.5, "10"):
+                with self.subTest(bad=bad), self.assertRaises(TypeError):
+                    load(bad)
+
+    def test_invalid_max_bytes_checked_before_reading(self):
+        """The argument is validated even if the file does not exist."""
+        with self.assertRaises(ValueError):
+            Backup.from_file(self.dir / "missing.json", max_bytes=0)
+
+    def test_limit_is_keyword_only(self):
+        """``max_bytes`` cannot be passed positionally."""
+        with self.assertRaises(TypeError):
+            Backup.from_json("{}", 10)  # type: ignore[misc]
 
 
 class RecursionTest(unittest.TestCase):

@@ -88,6 +88,22 @@ def _empty() -> Mapping[str, Any]:
     return MappingProxyType({})
 
 
+def _check_max_bytes(max_bytes: int | None) -> None:
+    """Validate the ``max_bytes`` argument of the loaders.
+
+    Raises:
+        TypeError: If ``max_bytes`` is neither ``None`` nor an ``int`` (a
+            ``bool`` is rejected, too).
+        ValueError: If ``max_bytes`` is not positive.
+    """
+    if max_bytes is None:
+        return
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int):
+        raise TypeError("max_bytes must be an int or None")
+    if max_bytes <= 0:
+        raise ValueError("max_bytes must be positive")
+
+
 def _unresolved(path: str, kind: str) -> UnresolvedReferenceError:
     """Build the error for a dangling reference.
 
@@ -245,22 +261,39 @@ class Backup:
             raise InvalidValueError("nested too deeply", "") from exc
 
     @classmethod
-    def from_json(cls, text: str | bytes) -> Backup:
+    def from_json(cls, text: str | bytes, *, max_bytes: int | None = None) -> Backup:
         """Build a backup from JSON text.
 
         Args:
             text: The JSON document.
+            max_bytes: Optional size limit. A ``str`` is measured by its UTF-8
+                encoding, ``bytes`` by their length. ``None`` means no limit.
+                The check happens before the text is parsed.
 
         Returns:
             The parsed backup.
 
         Raises:
-            BackupFileError: If ``text`` is not valid UTF-8 (bytes only) or not
-                valid JSON, including numbers too long for the decoder. The
-                message carries no content of the text.
+            BackupFileError: If ``text`` is larger than ``max_bytes``, is not
+                valid UTF-8 (bytes only) or not valid JSON, including numbers
+                too long for the decoder. The message carries no content of
+                the text.
             BackupFormatError: As for ``from_dict``. Text nested too deeply
                 for the JSON decoder gives ``InvalidValueError``.
+            TypeError: If ``max_bytes`` is not an ``int`` or ``None``; a
+                ``bool`` is rejected.
+            ValueError: If ``max_bytes`` is zero or negative.
         """
+        _check_max_bytes(max_bytes)
+        if max_bytes is not None:
+            # surrogatepass: a lone surrogate must not hide the size check.
+            size = (
+                len(text)
+                if isinstance(text, bytes)
+                else len(text.encode("utf-8", "surrogatepass"))
+            )
+            if size > max_bytes:
+                raise BackupFileError("backup is larger than max_bytes")
         try:
             data = json.loads(text)
         # UnicodeDecodeError and JSONDecodeError both subclass ValueError, so
@@ -274,7 +307,9 @@ class Backup:
         return cls.from_dict(data)
 
     @classmethod
-    def from_file(cls, path: str | os.PathLike[str]) -> Backup:
+    def from_file(
+        cls, path: str | os.PathLike[str], *, max_bytes: int | None = None
+    ) -> Backup:
         """Read a backup from a JSON file.
 
         The file is opened for reading only, as UTF-8; a byte order mark is
@@ -282,18 +317,37 @@ class Backup:
 
         Args:
             path: Path of the file.
+            max_bytes: Optional limit for the file size in bytes, including a
+                byte order mark. ``None`` means no limit. The size reported by
+                the file system is checked first, and at most
+                ``max_bytes + 1`` bytes are read, so a file that grows while it
+                is read cannot exceed the limit.
 
         Returns:
             The parsed backup.
 
         Raises:
-            BackupFileError: If the file cannot be read, is not valid UTF-8 or
-                is not valid JSON. The message carries no file content.
+            BackupFileError: If the file cannot be read, is larger than
+                ``max_bytes``, is not valid UTF-8 or is not valid JSON. The
+                message carries no file content.
             BackupFormatError: As for ``from_dict``.
+            TypeError: If ``max_bytes`` is not an ``int`` or ``None``; a
+                ``bool`` is rejected.
+            ValueError: If ``max_bytes`` is zero or negative.
         """
+        _check_max_bytes(max_bytes)
+        limit = None if max_bytes is None else max_bytes + 1
         try:
-            with Path(path).open(encoding="utf-8-sig") as handle:
-                text = handle.read()
+            with Path(path).open("rb") as handle:
+                if (
+                    max_bytes is not None
+                    and os.fstat(handle.fileno()).st_size > max_bytes
+                ):
+                    raise BackupFileError("backup file is larger than max_bytes")
+                raw = handle.read(limit)
+            if max_bytes is not None and len(raw) > max_bytes:
+                raise BackupFileError("backup file is larger than max_bytes")
+            text = raw.decode("utf-8-sig")
         # UnicodeDecodeError is a ValueError, so it has to come first. Other
         # ValueErrors come from ``open`` itself (e.g. a NUL in the path).
         except UnicodeDecodeError as exc:
@@ -472,17 +526,24 @@ class Backup:
                     )
 
 
-def load_backup(path: str | os.PathLike[str]) -> Backup:
+def load_backup(
+    path: str | os.PathLike[str], *, max_bytes: int | None = None
+) -> Backup:
     """Read a backup from a JSON file.
 
     Args:
         path: Path of the file.
+        max_bytes: Optional limit for the file size in bytes, see
+            ``Backup.from_file``.
 
     Returns:
         The parsed backup.
 
     Raises:
-        BackupFileError: If the file cannot be read or is not valid JSON.
+        BackupFileError: If the file cannot be read, is larger than
+            ``max_bytes`` or is not valid JSON.
         BackupFormatError: If the content does not have the expected structure.
+        TypeError: If ``max_bytes`` is not an ``int`` or ``None``.
+        ValueError: If ``max_bytes`` is zero or negative.
     """
-    return Backup.from_file(path)
+    return Backup.from_file(path, max_bytes=max_bytes)
