@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import Any
 
+JOB_ID = "00000000-0000-0000-0000-000000000001"
+
 
 def make_migration(**overrides: Any) -> dict[str, Any]:
     """Build a synthetic ``migrations`` entry.
@@ -48,6 +50,37 @@ def make_backup_info(**overrides: Any) -> dict[str, Any]:
         "bundleVersion": "1",
         "version": "1",
         "marketingVersion": "1.0",
+    }
+    data.update(overrides)
+    return data
+
+
+def make_location(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic ``locations`` entry.
+
+    Args:
+        **overrides: Keys replacing or extending the default entry.
+
+    Returns:
+        A new dict in the JSON shape of the backup file.
+    """
+    data: dict[str, Any] = {
+        "exportId": "00000000-0000-0000-0000-0000000000B1",
+        "name": "Location A",
+        "colorHex": "#445566",
+        "isArchived": False,
+        "isDefault": False,
+        "latitude": 1.0,
+        "longitude": 1.0,
+        "radius": 100.0,
+        "minimumMinutes": 5,
+        "onEnter": "startTimer",
+        "onExit": "stopTimer",
+        "onEnterMinuteOffset": 0,
+        "onExitMinuteOffset": 0,
+        "onEnterTrackNonWorkingDays": False,
+        "onExitTrackNonWorkingDays": False,
+        "jobId": JOB_ID,
     }
     data.update(overrides)
     return data
