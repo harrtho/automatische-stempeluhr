@@ -122,3 +122,31 @@ def make_job(**overrides: Any) -> dict[str, Any]:
     }
     data.update(overrides)
     return data
+
+
+def make_absence_type(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic ``absenceTypes`` entry.
+
+    Args:
+        **overrides: Keys replacing or extending the default entry.
+
+    Returns:
+        A new dict in the JSON shape of the backup file.
+    """
+    data: dict[str, Any] = {
+        "label": "Vacation A",
+        "systemImage": "sun.max",
+        "colorHex": "#112233",
+        "icon": None,
+        "fullDay": True,
+        "hours": None,
+        "percentage": 100,
+        "isPercentage": True,
+        "isSickDay": False,
+        "isHoliday": False,
+        "reduceTargetHours": True,
+        "fillUpRestOfTheDay": False,
+        "jobId": JOB_ID,
+    }
+    data.update(overrides)
+    return data
