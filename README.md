@@ -113,6 +113,36 @@ running = backup.running_timers()  # timers without an end
 Overlap is left to the consumer: a timer overlaps the range if `t.start < end`
 and either `t.end is None` or `t.end > start`.
 
+## Copying and serializing
+
+`Backup` and all models can be pickled, deep-copied and converted with
+`dataclasses.asdict`. Only unpickle data you trust.
+
+`asdict` keeps datetimes, enumerations and the read-only mappings (such as
+`extra`) as they are, so JSON needs a converter:
+
+```python
+import dataclasses
+import json
+from collections.abc import Mapping
+from datetime import datetime
+from enum import Enum
+
+
+def to_jsonable(value):
+    if isinstance(value, Mapping):
+        return dict(value)
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, Enum):
+        return value.value
+    raise TypeError(f"cannot serialize {type(value).__name__}")
+
+
+record = dataclasses.asdict(backup.timers[0])
+text = json.dumps(record, default=to_jsonable)
+```
+
 ## Limiting the input size
 
 A backup is read completely into memory. To refuse oversized input, for example
