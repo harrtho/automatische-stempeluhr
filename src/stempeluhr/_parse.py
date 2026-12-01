@@ -18,9 +18,9 @@ import math
 import re
 from collections.abc import Mapping, Set
 from datetime import UTC, datetime, timedelta
-from types import MappingProxyType
 from typing import Any
 
+from stempeluhr._frozen import FrozenMapping
 from stempeluhr.errors import InvalidValueError, MissingFieldError
 
 _UTC_PATTERN = re.compile(
@@ -285,11 +285,11 @@ def freeze(value: Any) -> Any:
         value: Any JSON value.
 
     Returns:
-        Dicts become ``MappingProxyType`` and lists become tuples, recursively.
+        Dicts become ``FrozenMapping`` and lists become tuples, recursively.
         Every other value is returned unchanged.
     """
     if isinstance(value, dict):
-        return MappingProxyType({k: freeze(v) for k, v in value.items()})
+        return FrozenMapping({k: freeze(v) for k, v in value.items()})
     if isinstance(value, (list, tuple)):
         return tuple(freeze(v) for v in value)
     return value
@@ -305,4 +305,4 @@ def split_extra(obj: Mapping[str, Any], known: Set[str]) -> Mapping[str, Any]:
     Returns:
         An immutable, deeply frozen mapping of the unknown keys.
     """
-    return MappingProxyType({k: freeze(v) for k, v in obj.items() if k not in known})
+    return FrozenMapping({k: freeze(v) for k, v in obj.items() if k not in known})

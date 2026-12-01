@@ -12,9 +12,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from types import MappingProxyType
 from typing import Any
 
+from stempeluhr._frozen import FrozenMapping
 from stempeluhr._parse import (
     child_path,
     req_bool,
@@ -94,7 +94,7 @@ class Location:
     on_exit_track_non_working_days: bool
     job_id: str
     extra: Mapping[str, Any] = field(
-        default_factory=lambda: MappingProxyType({}),
+        default_factory=FrozenMapping,
         compare=False,
         hash=False,
         repr=False,

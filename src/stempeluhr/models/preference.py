@@ -14,9 +14,9 @@ import json
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from types import MappingProxyType
 from typing import Any
 
+from stempeluhr._frozen import FrozenMapping
 from stempeluhr._parse import opt_str, req_str, require_mapping, split_extra
 from stempeluhr.errors import InvalidValueError
 
@@ -45,7 +45,7 @@ class Preference:
     value: str
     job_id: str | None
     extra: Mapping[str, Any] = field(
-        default_factory=lambda: MappingProxyType({}),
+        default_factory=FrozenMapping,
         compare=False,
         hash=False,
         repr=False,

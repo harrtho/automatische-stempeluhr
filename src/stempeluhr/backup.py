@@ -17,12 +17,13 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, TypeVar
 
+from stempeluhr._frozen import FrozenMapping
 from stempeluhr._parse import req_list, require_mapping, split_extra
 from stempeluhr.enums import TimerKind
 from stempeluhr.errors import (
@@ -83,11 +84,6 @@ def _parse_models(
     return tuple(factory(item, f"{key}[{index}]") for index, item in enumerate(items))
 
 
-def _empty() -> Mapping[str, Any]:
-    """Return an empty read-only mapping, the default of ``Backup.extra``."""
-    return MappingProxyType({})
-
-
 def _check_max_bytes(max_bytes: int | None) -> None:
     """Validate the ``max_bytes`` argument of the loaders.
 
@@ -117,8 +113,33 @@ def _unresolved(path: str, kind: str) -> UnresolvedReferenceError:
     return UnresolvedReferenceError(f"unresolved {kind} reference", path)
 
 
+def _restore(cls: type[Backup], values: dict[str, Any]) -> Backup:
+    """Rebuild a pickled or copied backup through its constructor."""
+    return cls(**values)
+
+
+class _BackupIndexes:
+    """Slots of the lookup indexes of ``Backup``.
+
+    The indexes are deliberately no dataclass fields, so that
+    ``dataclasses.asdict`` and pickling see only the data of the backup.
+    """
+
+    __slots__ = (
+        "_absence_types_by_key",
+        "_jobs_by_id",
+        "_locations_by_id",
+        "_preferences_by_key",
+    )
+
+    _jobs_by_id: Mapping[str, Job]
+    _locations_by_id: Mapping[str, Location]
+    _absence_types_by_key: Mapping[tuple[str, str], AbsenceType]
+    _preferences_by_key: Mapping[tuple[str, str | None], Preference]
+
+
 @dataclass(frozen=True, slots=True)
-class Backup:
+class Backup(_BackupIndexes):
     """A whole backup file, read-only.
 
     Collections are tuples in file order; nothing is sorted. Loading never
@@ -129,9 +150,8 @@ class Backup:
     Timers of an unknown kind appear only in ``timers``, not in ``work_timers``
     or ``pause_timers``.
 
-    Instances are not picklable or deep-copyable, because the indexes and
-    ``extra`` are ``MappingProxyType`` objects. ``copy.copy`` and
-    ``dataclasses.replace`` work; ``replace`` rebuilds the indexes.
+    Instances can be pickled, copied and passed to ``dataclasses.asdict``.
+    Unpickling, copying and ``dataclasses.replace`` rebuild the indexes.
 
     Args:
         info: Scalar metadata (``os``, ``device``, ``bundleVersion``,
@@ -170,19 +190,7 @@ class Backup:
     scheduled_notifications: tuple[RawRecord, ...] = field(hash=False)
     overtimes: tuple[RawRecord, ...] = field(hash=False)
     extra: Mapping[str, Any] = field(
-        default_factory=_empty, compare=False, hash=False, repr=False
-    )
-    _jobs_by_id: Mapping[str, Job] = field(
-        init=False, compare=False, hash=False, repr=False
-    )
-    _locations_by_id: Mapping[str, Location] = field(
-        init=False, compare=False, hash=False, repr=False
-    )
-    _absence_types_by_key: Mapping[tuple[str, str], AbsenceType] = field(
-        init=False, compare=False, hash=False, repr=False
-    )
-    _preferences_by_key: Mapping[tuple[str, str | None], Preference] = field(
-        init=False, compare=False, hash=False, repr=False
+        default_factory=FrozenMapping, compare=False, hash=False, repr=False
     )
 
     def __post_init__(self) -> None:
@@ -207,6 +215,11 @@ class Backup:
             self, "_absence_types_by_key", MappingProxyType(absence_types)
         )
         object.__setattr__(self, "_preferences_by_key", MappingProxyType(preferences))
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Pickle and copy the fields only, not the indexes."""
+        values = {f.name: getattr(self, f.name) for f in fields(self)}
+        return _restore, (type(self), values)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Backup:

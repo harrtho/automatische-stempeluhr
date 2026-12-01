@@ -13,9 +13,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from types import MappingProxyType
 from typing import Any
 
+from stempeluhr._frozen import FrozenMapping
 from stempeluhr._parse import req_bool, req_dt, req_str, require_mapping, split_extra
 
 _KNOWN_KEYS = frozenset({"exportId", "name", "isActive", "colorHex", "createdAt"})
@@ -41,7 +41,7 @@ class Job:
     color_hex: str
     created_at: datetime
     extra: Mapping[str, Any] = field(
-        default_factory=lambda: MappingProxyType({}),
+        default_factory=FrozenMapping,
         compare=False,
         hash=False,
         repr=False,

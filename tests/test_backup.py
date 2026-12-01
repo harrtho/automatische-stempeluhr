@@ -20,8 +20,8 @@ import unittest
 import unittest.mock
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
-from types import MappingProxyType
 
+from stempeluhr._frozen import FrozenMapping
 from stempeluhr.backup import Backup, load_backup
 from stempeluhr.enums import TimerKind
 from stempeluhr.errors import (
@@ -238,8 +238,8 @@ class LoadingTest(TempDirTestCase):
         """Unknown top-level keys are frozen into ``extra`` only."""
         backup = Backup.from_dict(make_backup_dict(futureThing={"a": [1, {"b": 2}]}))
         self.assertEqual(set(backup.extra), {"futureThing"})
-        self.assertIsInstance(backup.extra, MappingProxyType)
-        self.assertIsInstance(backup.extra["futureThing"], MappingProxyType)
+        self.assertIsInstance(backup.extra, FrozenMapping)
+        self.assertIsInstance(backup.extra["futureThing"], FrozenMapping)
         self.assertEqual(backup.extra["futureThing"]["a"][0], 1)
         for name in MODELLED + RAW:
             self.assertEqual(len(getattr(backup, name)), 1, name)
@@ -488,8 +488,12 @@ class ImmutabilityTest(unittest.TestCase):
         """Public and private attributes cannot be reassigned."""
         with self.assertRaises(dataclasses.FrozenInstanceError):
             self.backup.jobs = ()
-        with self.assertRaises(dataclasses.FrozenInstanceError):
+        index = self.backup._jobs_by_id
+        # The indexes are no fields. For those, some CPython releases raise
+        # TypeError from a frozen slots dataclass.
+        with self.assertRaises((dataclasses.FrozenInstanceError, TypeError)):
             self.backup._jobs_by_id = {}
+        self.assertIs(self.backup._jobs_by_id, index)
 
     def test_collections_are_tuples(self):
         """Collections and filtered views are tuples."""
@@ -544,12 +548,6 @@ class CopyTest(unittest.TestCase):
         self.assertIsNotNone(replaced.job(OTHER_JOB_ID))
         self.assertIsNone(replaced.job(JOB_ID))
         self.assertIsNot(replaced._jobs_by_id, backup._jobs_by_id)
-
-    def test_deepcopy_is_not_supported(self):
-        """Deep-copying a backup raises ``TypeError``."""
-        backup = Backup.from_dict(make_backup_dict())
-        with self.assertRaises(TypeError):
-            copy.deepcopy(backup)
 
 
 class LookupTest(unittest.TestCase):

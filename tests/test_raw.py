@@ -11,8 +11,8 @@
 from __future__ import annotations
 
 import unittest
-from types import MappingProxyType
 
+from stempeluhr._frozen import FrozenMapping
 from stempeluhr.errors import InvalidValueError
 from stempeluhr.models.raw import parse_raw_records
 
@@ -55,14 +55,14 @@ class ParseRawRecordsTest(unittest.TestCase):
             {"tags": [{"a": 1, "nested": {"b": 2}, "items": [1, {"c": 3}]}]}, "tags"
         )
         record = records[0]
-        self.assertIsInstance(record, MappingProxyType)
+        self.assertIsInstance(record, FrozenMapping)
         with self.assertRaises(TypeError):
             record["a"] = 2  # type: ignore[index]
         with self.assertRaises(TypeError):
             record["nested"]["b"] = 3
-        self.assertIsInstance(record["nested"], MappingProxyType)
+        self.assertIsInstance(record["nested"], FrozenMapping)
         self.assertIsInstance(record["items"], tuple)
-        self.assertIsInstance(record["items"][1], MappingProxyType)
+        self.assertIsInstance(record["items"][1], FrozenMapping)
 
     def test_order_kept(self):
         """Records keep their file order."""

@@ -33,7 +33,7 @@ def parse_raw_records(
 
     Returns:
         The records in file order, each one deeply frozen: objects are
-        ``MappingProxyType`` and lists are tuples. A missing key or a JSON null
+        ``FrozenMapping`` and lists are tuples. A missing key or a JSON null
         gives an empty tuple. The result does not alias ``data``.
 
     Raises:
