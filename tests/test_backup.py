@@ -26,11 +26,16 @@ from stempeluhr.errors import (
     InvalidValueError,
     MissingFieldError,
 )
+from stempeluhr.models.job import Job
 from tests._factory import (
+    JOB_ID,
+    LOCATION_ID,
     make_absence,
+    make_absence_type,
     make_backup_dict,
     make_contingent,
     make_job,
+    make_location,
     make_preference,
     make_timer,
 )
@@ -371,8 +376,95 @@ class ImmutabilityTest(unittest.TestCase):
 class CopyTest(unittest.TestCase):
     """Tests for copying and replacing backups."""
 
+    def test_copy_copy(self):
+        """A shallow copy is equal and its lookups work."""
+        backup = Backup.from_dict(make_backup_dict())
+        clone = copy.copy(backup)
+        self.assertEqual(clone, backup)
+        self.assertEqual(clone.job(JOB_ID).name, "Job A")
+
+    def test_replace_rebuilds_indexes(self):
+        """``dataclasses.replace`` builds new lookup indexes."""
+        backup = Backup.from_dict(make_backup_dict())
+        replaced = dataclasses.replace(
+            backup, jobs=(Job.from_dict(make_job(exportId=OTHER_JOB_ID), "jobs[0]"),)
+        )
+        self.assertIsNone(backup.job(OTHER_JOB_ID))
+        self.assertIsNotNone(replaced.job(OTHER_JOB_ID))
+        self.assertIsNone(replaced.job(JOB_ID))
+        self.assertIsNot(replaced._jobs_by_id, backup._jobs_by_id)
+
     def test_deepcopy_is_not_supported(self):
         """Deep-copying a backup raises ``TypeError``."""
         backup = Backup.from_dict(make_backup_dict())
         with self.assertRaises(TypeError):
             copy.deepcopy(backup)
+
+
+class LookupTest(unittest.TestCase):
+    """Tests for the lookup methods and filtered views."""
+
+    def test_job(self):
+        """A job is found by id; an unknown id gives ``None``."""
+        backup = Backup.from_dict(make_backup_dict())
+        self.assertEqual(backup.job(JOB_ID).name, "Job A")
+        self.assertIsNone(backup.job(OTHER_JOB_ID))
+
+    def test_job_duplicates_first_wins(self):
+        """The first of two jobs with the same id is returned."""
+        backup = Backup.from_dict(
+            make_backup_dict(jobs=[make_job(name="First"), make_job(name="Second")])
+        )
+        self.assertEqual(backup.job(JOB_ID).name, "First")
+        self.assertEqual(len(backup.jobs), 2)
+
+    def test_location(self):
+        """The first matching location wins; unknown ids give ``None``."""
+        backup = Backup.from_dict(
+            make_backup_dict(
+                locations=[
+                    make_location(name="First"),
+                    make_location(name="Second"),
+                ]
+            )
+        )
+        self.assertEqual(backup.location(LOCATION_ID).name, "First")
+        self.assertIsNone(backup.location("missing"))
+
+    def test_absence_type(self):
+        """Absence types are found by label and job id together."""
+        backup = Backup.from_dict(
+            make_backup_dict(
+                absenceTypes=[
+                    make_absence_type(colorHex="#111111"),
+                    make_absence_type(colorHex="#222222"),
+                    make_absence_type(jobId=OTHER_JOB_ID, colorHex="#333333"),
+                ]
+            )
+        )
+        self.assertEqual(backup.absence_type("Vacation A", JOB_ID).color_hex, "#111111")
+        self.assertEqual(
+            backup.absence_type("Vacation A", OTHER_JOB_ID).color_hex, "#333333"
+        )
+        self.assertIsNone(backup.absence_type("Other", JOB_ID))
+
+    def test_preference_global_vs_job(self):
+        """Global and job preferences with the same key are distinct."""
+        backup = Backup.from_dict(
+            make_backup_dict(
+                preferences=[
+                    make_preference(value="1"),
+                    make_preference(value="2", jobId=JOB_ID),
+                    make_preference(value="3"),
+                ]
+            )
+        )
+        self.assertEqual(backup.preference("preference.a").value, "1")
+        self.assertEqual(backup.preference("preference.a", None).value, "1")
+        self.assertEqual(backup.preference("preference.a", JOB_ID).value, "2")
+        self.assertIsNone(backup.preference("preference.a", OTHER_JOB_ID))
+        self.assertIsNone(backup.preference("other"))
+
+
+if __name__ == "__main__":
+    unittest.main()

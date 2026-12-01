@@ -91,6 +91,8 @@ class Backup:
 
     Collections are tuples in file order; nothing is sorted. Loading never
     checks references between entries (a ``jobId`` may dangle).
+    The lookups use indexes built once on creation. For duplicate ids or keys the
+    first entry in file order wins.
 
     Instances are not picklable or deep-copyable, because the indexes and
     ``extra`` are ``MappingProxyType`` objects. ``copy.copy`` and
@@ -280,6 +282,28 @@ class Backup:
         except (OSError, ValueError) as exc:
             raise BackupFileError("cannot read backup file") from exc
         return cls.from_json(text)
+
+    def job(self, job_id: str) -> Job | None:
+        """Return the job with the given id, ``None`` if there is none."""
+        return self._jobs_by_id.get(job_id)
+
+    def location(self, location_id: str) -> Location | None:
+        """Return the location with the given id, ``None`` if there is none."""
+        return self._locations_by_id.get(location_id)
+
+    def absence_type(self, label: str, job_id: str) -> AbsenceType | None:
+        """Return the absence type with the given label of a job, or ``None``."""
+        return self._absence_types_by_key.get((label, job_id))
+
+    def preference(self, key: str, job_id: str | None = None) -> Preference | None:
+        """Return a preference, ``None`` if there is none.
+
+        Args:
+            key: Name of the preference.
+            job_id: Identifier of the job; ``None`` selects the global
+                preference.
+        """
+        return self._preferences_by_key.get((key, job_id))
 
 
 def load_backup(path: str | os.PathLike[str]) -> Backup:
