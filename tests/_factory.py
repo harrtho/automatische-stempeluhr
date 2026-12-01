@@ -218,3 +218,32 @@ def make_contingent(**overrides: Any) -> dict[str, Any]:
     }
     data.update(overrides)
     return data
+
+
+def make_timer(**overrides: Any) -> dict[str, Any]:
+    """Build a synthetic, finished ``timers`` entry.
+
+    Args:
+        **overrides: Keys replacing or extending the default entry.
+
+    Returns:
+        A new dict in the JSON shape of the backup file.
+    """
+    data: dict[str, Any] = {
+        "type": "timer",
+        "startDate": "2026-03-02T08:00:00.000Z",
+        "endDate": "2026-03-02T16:00:00.000Z",
+        "startDateTimezone": "Europe/Berlin",
+        "endDateTimezone": "Europe/Berlin",
+        "isAutoStart": False,
+        "isAutoEnd": False,
+        "comment": None,
+        "createdAt": "2026-03-02T08:00:01.000Z",
+        "updatedAt": None,
+        "tagIds": [],
+        "locationId": None,
+        "strainLevel": 0,
+        "jobId": JOB_ID,
+    }
+    data.update(overrides)
+    return data
