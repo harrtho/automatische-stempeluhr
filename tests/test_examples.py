@@ -10,12 +10,15 @@
 
 Every script in ``docs/examples`` runs on the synthetic sample backup and has
 to print exactly what the file of the same name in ``output`` holds. Every
-script also has to cope with a backup that holds only the required keys.
+script and its output also have to be shown by a page of the documentation,
+the script without its file header. And every script has to cope with a backup
+that holds only the required keys.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -25,14 +28,34 @@ from pathlib import Path
 from stempeluhr import load_backup
 from tests._factory import make_backup_info
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "docs" / "examples"
+DOCS = Path(__file__).resolve().parents[1] / "docs"
+EXAMPLES = DOCS / "examples"
 OUTPUT = EXAMPLES / "output"
 SAMPLE = EXAMPLES / "sample-backup.json"
+# A literalinclude directive with its target and the lines of its options
+INCLUDE = re.compile(
+    r"^ *\.\. literalinclude:: (\S+)\n((?: +:[\w-]+:.*\n)*)", re.MULTILINE
+)
+# Hides the file header of a script on the pages
+START = "# [start]"
 
 
 def scripts() -> list[Path]:
     """Return the example scripts, sorted by name."""
     return sorted(EXAMPLES.glob("*.py"))
+
+
+def includes() -> list[tuple[Path, str]]:
+    """Return what the pages show with ``literalinclude``.
+
+    Returns:
+        The included file and the option lines of every directive.
+    """
+    return [
+        ((page.parent / target).resolve(), options)
+        for page in DOCS.rglob("*.rst")
+        for target, options in INCLUDE.findall(page.read_text(encoding="utf-8"))
+    ]
 
 
 def run_script(script: Path, backup: Path) -> subprocess.CompletedProcess[str]:
@@ -71,6 +94,24 @@ class ExamplesTest(unittest.TestCase):
                 self.assertEqual(result.stderr, "")
                 expected = OUTPUT / f"{script.stem}.txt"
                 self.assertEqual(result.stdout, expected.read_text(encoding="ascii"))
+
+    def test_every_script_is_shown_by_a_page(self) -> None:
+        """No script or output is left out of the documentation."""
+        included = {path for path, _ in includes()}
+        for script in scripts():
+            with self.subTest(script=script.name):
+                self.assertIn(script, included)
+                self.assertIn(OUTPUT / f"{script.stem}.txt", included)
+
+    def test_pages_hide_the_file_header(self) -> None:
+        """Every script has one start marker, and every include uses it."""
+        for script in scripts():
+            with self.subTest(script=script.name):
+                lines = script.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(lines.count(START), 1)
+                for path, options in includes():
+                    if path == script:
+                        self.assertIn(f":start-after: {START}\n", options)
 
     def test_every_output_belongs_to_a_script(self) -> None:
         """No stored output is left over."""
