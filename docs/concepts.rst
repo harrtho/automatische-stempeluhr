@@ -54,7 +54,8 @@ Loading
 
 The five metadata keys (``os``, ``device``, ``bundleVersion``, ``version``,
 ``marketingVersion``) are required. Every top-level collection may be missing
-or ``null`` and is then empty.
+or ``null`` and is then empty. See :doc:`backup-format` for the keys of the
+entries.
 
 Immutable objects in file order
 -------------------------------
