@@ -15,9 +15,10 @@ Tooling is managed with `uv` (setuptools + setuptools-scm; the version comes fro
 - Format: `uv run ruff format .` (check only: `uv run ruff format --check .`)
 - Lint: `uv run ruff check .`
 - Types: `uv run mypy` (strict, checks `src/stempeluhr` only)
+- Docs: `uv run --group docs sphinx-build -n -W --keep-going -b html docs docs/_build/html` (needs network for intersphinx)
 - Build distribution: `uv build`
 - Check the distribution: `uv run --only-group publish twine check --strict dist/*`
-- CI: `.github/workflows/ci.yml` runs `uv sync --locked`, the format check, lint, mypy and pytest on Python 3.11 to 3.15 (plus Windows on 3.14), and a build job that runs `uv build`, `twine check --strict` and imports the installed wheel in a clean venv. It needs full git history (`fetch-depth: 0`) for the version; keep the local gates in sync with it.
+- CI: `.github/workflows/ci.yml` runs `uv sync --locked`, the format check, lint, mypy and pytest on Python 3.11 to 3.15 (plus Windows on 3.14), and a build job that runs `uv build`, `twine check --strict` and imports the installed wheel in a clean venv. The format and lint checks cover `src`, `tests` and `docs`. A docs job builds the documentation with `-n -W`. On final release tags (`vX.Y.Z`) pushed to GitHub, a deploy job publishes it to https://xdevcloud.de/automatische-stempeluhr/ with rsync over SSH (secrets `DOCS_SSH_*` in the GitHub environment `docs`, setup in the README). The workflow needs full git history (`fetch-depth: 0`) for the version; keep the local gates in sync with it.
 
 ## Architecture
 
@@ -38,6 +39,8 @@ Tooling is managed with `uv` (setuptools + setuptools-scm; the version comes fro
 - `Backup.from_json` takes JSON text; `Backup.from_dict` and every model's `from_dict` take a parsed object.
 - The loaders take an optional keyword `max_bytes` (default `None`, no limit). `from_file` checks the file size and reads at most `max_bytes + 1` bytes; an oversized input raises `BackupFileError`, an invalid limit `TypeError`/`ValueError`.
 - Key quirks of the backup format: keys are camelCase, models use snake_case; the key `contigentYearEntries` is a typo in the app data and must be parsed with that spelling; the options of a `workPlans` entry are flat in the JSON but grouped into `WorkPlanOptions`; `timers` is one flat list in file order that also holds pauses (`type` is `"timer"` or `"pause"`); `exportId` becomes `job_id`/`location_id`.
+- Documentation lives in `docs/` (Sphinx, furo, reStructuredText, English), written as for a package on PyPI. Every name in `__all__` needs a directive in `docs/reference/` (`tests/test_docs_reference.py`).
+- Examples are scripts in `docs/examples/`; the tests pass each a backup path (`testing_your_code.py` ignores it). `tests/test_examples.py` requires: exact output on the synthetic `sample-backup.json` as stored in `docs/examples/output/`, one `# [start]` marker per script, a page that includes both script and output, and a successful run on a backup with only the required keys. The README copy of `net_working_time` must match its example.
 - Tests use the synthetic builders in `tests/_factory.py` (`make_job`, `make_backup_dict`, ...).
 - The public API is read-only: no exported name or attribute suggests writing (`tests/test_public_api.py` checks this).
 
