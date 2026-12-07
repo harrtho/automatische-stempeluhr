@@ -1,0 +1,52 @@
+Quick start
+===========
+
+Get a backup file from the app and read it with
+:func:`~stempeluhr.load_backup`. The result is a :class:`~stempeluhr.Backup`
+that holds everything in the file:
+
+.. literalinclude:: examples/overview.py
+   :language: python
+   :start-after: # [start]
+
+Run the script with the path of a backup file:
+
+.. code-block:: sh
+
+   python overview.py backup.json
+
+For the sample backup of these pages it prints:
+
+.. literalinclude:: examples/output/overview.txt
+   :language: text
+
+From a job to its timers
+------------------------
+
+Jobs and timers are separate lists. Every timer carries the id of its job, and
+:meth:`~stempeluhr.Backup.timers_for_job` returns the timers and pauses of one
+job. ``end`` is ``None`` while a timer is running.
+
+.. literalinclude:: examples/job_timers.py
+   :language: python
+   :start-after: # [start]
+
+.. literalinclude:: examples/output/job_timers.txt
+   :language: text
+
+About the examples
+------------------
+
+Every script on these pages takes the path of a backup file as its only
+argument. The output shown below a script comes from
+:download:`sample-backup.json <examples/sample-backup.json>`, a small file with
+made-up data. The scripts are run by the test suite of the library.
+
+If your console cannot show some characters of your names or comments, set the
+environment variable ``PYTHONUTF8=1``.
+
+Where to go next
+----------------
+
+* :doc:`concepts` explains how the objects behave.
+* :doc:`reference/index` lists every class and method.
