@@ -1,0 +1,123 @@
+name: Release
+
+# Publishes the package to PyPI and the documentation for final release tags
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish to PyPI
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: ci
+    runs-on: ubuntu-latest
+    # the trusted publisher on PyPI is bound to this environment
+    environment:
+      name: pypi
+      url: https://pypi.org/project/automatische-stempeluhr/
+    permissions:
+      # OpenID Connect token for trusted publishing, no API token is stored
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: distribution
+          path: dist
+      - name: Check that the files carry the version of the tag
+        # An upload cannot be undone, so check the tag and the files again
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" =~ ^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || {
+            echo "::error::only final release tags (vX.Y.Z) are published"
+            exit 1
+          }
+          version="${BASH_REMATCH[1]}"
+          for file in "automatische_stempeluhr-$version-py3-none-any.whl" \
+            "automatische_stempeluhr-$version.tar.gz"; do
+            [[ -f "dist/$file" ]] || {
+              echo "::error::dist/$file is missing"
+              exit 1
+            }
+          done
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  deploy:
+    name: Publish the documentation
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: ci
+    runs-on: ubuntu-latest
+    # holds the DOCS_SSH_* secrets and limits the refs that may use them
+    environment: docs
+    # one upload at a time; a running one is never cancelled
+    concurrency:
+      group: docs-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: documentation
+          path: html
+      - name: Upload with rsync over SSH
+        # The secrets reach the script as variables only, never as its text
+        env:
+          DOCS_SSH_KEY: ${{ secrets.DOCS_SSH_KEY }}
+          DOCS_SSH_KNOWN_HOSTS: ${{ secrets.DOCS_SSH_KNOWN_HOSTS }}
+          DOCS_SSH_HOST: ${{ secrets.DOCS_SSH_HOST }}
+          DOCS_SSH_USER: ${{ secrets.DOCS_SSH_USER }}
+          DOCS_SSH_PATH: ${{ secrets.DOCS_SSH_PATH }}
+          DOCS_SSH_PORT: ${{ secrets.DOCS_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          fail() {
+            echo "::error::$1"
+            exit 1
+          }
+
+          for name in DOCS_SSH_KEY DOCS_SSH_KNOWN_HOSTS DOCS_SSH_HOST \
+            DOCS_SSH_USER DOCS_SSH_PATH; do
+            [[ -n "${!name}" ]] || fail "secret $name is not set"
+          done
+
+          # The tag filter of the trigger is a glob, check the exact form
+          [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+            fail "only final release tags (vX.Y.Z) are published"
+
+          port="${DOCS_SSH_PORT:-22}"
+          [[ "$port" =~ ^[0-9]+$ ]] || fail "DOCS_SSH_PORT is not a number"
+
+          # rsync deletes everything else in the target, so be strict about it
+          target="$DOCS_SSH_PATH"
+          while [[ "$target" == */ ]]; do target="${target%/}"; done
+          [[ -n "$target" ]] || fail "DOCS_SSH_PATH must not be /"
+          [[ "$target" =~ ^(/[A-Za-z0-9._-]+)+$ ]] ||
+            fail "DOCS_SSH_PATH must be an absolute path without special characters"
+          [[ ! "$target/" =~ /\.\.?/ ]] ||
+            fail "DOCS_SSH_PATH must not contain . or .. components"
+          [[ "${target##*/}" == automatische-stempeluhr ]] ||
+            fail "DOCS_SSH_PATH must end in /automatische-stempeluhr"
+
+          [[ -f html/index.html ]] || fail "the documentation is incomplete"
+
+          ssh_dir="$(mktemp -d "$RUNNER_TEMP/ssh.XXXXXX")"
+          trap 'rm -rf "$ssh_dir"' EXIT
+          umask 077
+          printf '%s\n' "$DOCS_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DOCS_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/key"
+
+          ssh_command="ssh -i $ssh_dir/key -p $port -o IdentitiesOnly=yes"
+          ssh_command+=" -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          ssh_command+=" -o UserKnownHostsFile=$ssh_dir/known_hosts"
+          ssh_command+=" -o GlobalKnownHostsFile=/dev/null"
+
+          # -p makes --chmod apply to existing files too. New files are put in
+          # place and old ones deleted at the end of the transfer.
+          rsync -rlptz --delay-updates --delete-delay --chmod=D755,F644 \
+            -e "$ssh_command" html/ "$DOCS_SSH_USER@$DOCS_SSH_HOST:$target/"
