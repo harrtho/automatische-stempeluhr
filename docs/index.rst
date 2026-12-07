@@ -17,3 +17,9 @@ Your code does these calculations on the parsed data.
    :caption: Getting started
 
    installation
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Reference
+
+   reference/index
