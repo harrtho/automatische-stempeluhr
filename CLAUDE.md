@@ -18,7 +18,7 @@ Tooling is managed with `uv` (setuptools + setuptools-scm; the version comes fro
 - Docs: `uv run --group docs sphinx-build -n -W --keep-going -b html docs docs/_build/html` (needs network for intersphinx)
 - Build distribution: `uv build`
 - Check the distribution: `uv run --only-group publish twine check --strict dist/*`
-- CI: `.github/workflows/ci.yml` runs `uv sync --locked`, the format check, lint, mypy and pytest on Python 3.11 to 3.15 (plus Windows on 3.14), and a build job that runs `uv build`, `twine check --strict` and imports the installed wheel in a clean venv. The format and lint checks cover `src`, `tests` and `docs`. A docs job builds the documentation with `-n -W`. `.github/workflows/release.yml` runs on final release tags (`vX.Y.Z`) pushed to GitHub: it calls `ci.yml` and then publishes the artifacts built there, the package to PyPI (trusted publishing, GitHub environment `pypi`, no token) and the documentation to https://xdevcloud.de/automatische-stempeluhr/ with rsync over SSH (secrets `DOCS_SSH_*` in the GitHub environment `docs`); the setup of both is in the README. Both workflows need full git history (`fetch-depth: 0`) for the version; keep the local gates in sync with it.
+- CI: `.github/workflows/ci.yml` runs `uv sync --locked`, the format check, lint, mypy and pytest on Python 3.11 to 3.15 (plus Windows on 3.14), and a build job that runs `uv build`, `twine check --strict` and imports the installed wheel in a clean venv. The format and lint checks cover `src`, `tests` and `docs`. A docs job builds the documentation with `-n -W`. `.github/workflows/release.yml` runs on final release tags (`vX.Y.Z`) pushed to GitHub: it requires a `## X.Y.Z - YYYY-MM-DD` section with an entry in `CHANGELOG.md`, calls `ci.yml` and then publishes the artifacts built there, the package to PyPI (trusted publishing, GitHub environment `pypi`, no token) and the documentation to https://xdevcloud.de/automatische-stempeluhr/ with rsync over SSH (secrets `DOCS_SSH_*` in the GitHub environment `docs`); the setup of both is in the README. Both workflows need full git history (`fetch-depth: 0`) for the version; keep the local gates in sync with it.
 
 ## Architecture
 
@@ -55,5 +55,6 @@ Tooling is managed with `uv` (setuptools + setuptools-scm; the version comes fro
 ## History and privacy
 
 - Small, single-purpose commits in conventional-commit style; every commit must be green on its own (format check, lint, mypy, pytest). No fix-up commits: fix mistakes in unpushed commits by amending or rebasing.
+- `CHANGELOG.md` (Keep a Changelog, shown in the docs through `myst-parser`): add user-visible changes under "Unreleased"; leave out CI, test and dependency changes.
 - Stage files by name, never `git add .` or `git add -A`. Never commit `.claude/`.
 - `StempelUhrAutoBackup.json` in the repo root is a real, personal backup. It is gitignored, but never read, open, grep or print it, copy its contents into code, tests or docs, or load it with the library. Tests use synthetic data.

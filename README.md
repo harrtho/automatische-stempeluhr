@@ -6,6 +6,8 @@ A library to read the backup file of the [iOS App](https://apps.apple.com/app/id
 
 **[Documentation](https://xdevcloud.de/automatische-stempeluhr/)**: guides with
 examples, the backup file format and the API reference.
+What changed between versions is listed in the
+[changelog](https://xdevcloud.de/automatische-stempeluhr/changelog.html).
 
 ## Installation
 
@@ -439,6 +441,11 @@ publishes the package to PyPI and
 and the documentation build of `ci.yml` succeeded. The version comes from the
 tag.
 An upload to PyPI cannot be undone, and a version number cannot be used again.
+
+Before you tag, move the entries of "Unreleased" in `CHANGELOG.md` into a section
+with the heading `## X.Y.Z - YYYY-MM-DD`, keep an empty "Unreleased" above it,
+and commit this to `main`. The release stops before publishing anything if the
+tagged version has no dated section with at least one entry.
 
 ```sh
 git switch main
