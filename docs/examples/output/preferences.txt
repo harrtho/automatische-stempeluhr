@@ -1,0 +1,10 @@
+Keys: preference.a, preference.b, preference.c, preference.d, preference.e
+a as bool:  True
+b for Job A: 15
+b for Job B: 5
+c as float: 2.0
+d raw:      "Text A"
+d as str:   Text A
+e decoded:  dict with keys x
+e as int:   error: value: value is not an int
+missing:    None

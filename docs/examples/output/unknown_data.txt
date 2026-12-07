@@ -1,0 +1,10 @@
+Unknown keys:
+  top level: futureSetting = Value A
+  timers[7]: futureField = Value B
+Unknown enumeration values:
+  timer kind: onCall
+  work plan type: rotatingShift
+Raw records:
+  tag with keys: name, exportId
+  overtime value: 1
+  overtime nested: object with keys list

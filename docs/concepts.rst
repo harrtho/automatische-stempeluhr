@@ -138,7 +138,7 @@ Copying and serializing
 file is not touched. Only unpickle data you trust.
 
 ``asdict`` keeps datetimes, enumerations and read-only mappings as they are, so
-converting to JSON needs a converter.
+converting to JSON needs a converter, see :doc:`guides/data`.
 
 Limiting the input size
 -----------------------

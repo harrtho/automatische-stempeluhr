@@ -37,8 +37,9 @@ job. ``end`` is ``None`` while a timer is running.
 About the examples
 ------------------
 
-Every script on these pages takes the path of a backup file as its only
-argument. The output shown below a script comes from
+The scripts on these pages take the path of a backup file as their only
+argument, except for the tests of your own code, which need no file. The output
+shown below a script comes from
 :download:`sample-backup.json <examples/sample-backup.json>`, a small file with
 made-up data. The scripts are run by the test suite of the library.
 
@@ -56,7 +57,9 @@ adapt to your own file:
 * **Dates:** the ranges and days in ``main`` lie in 2025 and 2026, mostly in
   March and April 2026.
 * **Jobs:** ``month_by_day.py`` shows the first job only, ``planned_hours.py``
-  the first two.
+  and ``preferences.py`` the first two.
+* **Preference keys:** ``preference.a`` to ``preference.e`` in
+  ``preferences.py`` are made up. The script first lists the keys of your file.
 * **Size limit:** ``MAX_BYTES`` in ``untrusted_upload.py``.
 
 Where to go next
