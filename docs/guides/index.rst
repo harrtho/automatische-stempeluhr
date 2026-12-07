@@ -9,3 +9,4 @@ produce for the sample backup.
 
    loading
    timers
+   absences

@@ -53,8 +53,10 @@ adapt to your own file:
 
 * **Time zone:** ``ZONE``, or ``berlin`` in ``net_working_time.py``, is
   ``Europe/Berlin``.
-* **Dates:** the ranges in ``main`` lie in March and April 2026.
-* **Jobs:** ``month_by_day.py`` shows the first job only.
+* **Dates:** the ranges and days in ``main`` lie in 2025 and 2026, mostly in
+  March and April 2026.
+* **Jobs:** ``month_by_day.py`` shows the first job only, ``planned_hours.py``
+  the first two.
 * **Size limit:** ``MAX_BYTES`` in ``untrusted_upload.py``.
 
 Where to go next

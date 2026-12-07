@@ -1,0 +1,17 @@
+Job A on 2026-03-10: Vacation A
+  2026-03, days absent: 6
+    2026-03-09  Vacation A
+    2026-03-10  Vacation A
+    2026-03-11  Vacation A
+    2026-03-12  Vacation A
+    2026-03-13  Vacation A
+    2026-03-16  Sick A
+  2026-04, days absent: 1
+    2026-04-03  Vacation A
+Job B on 2026-03-10: no absence
+  2026-03, days absent: 1
+    2026-03-20  Vacation A
+  2026-04, days absent: 0
+Job C on 2026-03-10: no absence
+  2026-03, days absent: 0
+  2026-04, days absent: 0

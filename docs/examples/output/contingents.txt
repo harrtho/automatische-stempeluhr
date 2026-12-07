@@ -1,0 +1,6 @@
+Contingent A (Job A)
+  absence type: Vacation A
+  ignored:      Sick A
+  amount:       30.0
+  2025: contingent_value=30.0, calculated=28.0, user_value=-
+  2026: contingent_value=30.0, calculated=5.0, user_value=6.0

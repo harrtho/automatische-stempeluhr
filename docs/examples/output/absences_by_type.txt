@@ -1,0 +1,11 @@
+Job A
+  2026-03-09 00:00:00 to 2026-03-13 23:59:59 UTC  Vacation A, not a sick day
+  2026-03-16 00:00:00 to 2026-03-16 23:59:00 UTC  Sick A, sick day
+  2026-04-02 22:00:00 to 2026-04-03 21:59:59 UTC  Vacation A, not a sick day (isUTC false)
+  entries per type:
+    Sick A: 1
+    Vacation A: 2
+Job B
+  2026-03-20 00:00:00 to 2026-03-20 23:59:59 UTC  Vacation A, not a sick day
+  entries per type:
+    Vacation A: 1
