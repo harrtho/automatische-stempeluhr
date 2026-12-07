@@ -51,37 +51,75 @@ class _RawEnum(Enum):
 
 
 class WorkPlanType(_RawEnum):
-    """Type of a work plan (JSON key ``type``)."""
+    """Type of a work plan (JSON key ``type`` of a ``workPlans`` entry).
 
+    Unrecognised strings become ``UNKNOWN``; the string of the file stays in
+    ``WorkPlan.work_plan_type_raw``.
+    """
+
+    #: The raw value ``"fixedWeek"``.
     FIXED_WEEK = "fixedWeek"
+    #: Any unrecognised value.
     UNKNOWN = "unknown"
 
 
 class Weekday(_RawEnum):
-    """Weekday name as used by work plan days (lowercase English)."""
+    """Weekday of a work plan day (JSON key ``weekday`` of a ``days`` entry).
 
+    Unrecognised strings become ``UNKNOWN``; the string of the file stays in
+    ``WorkDay.weekday_raw``.
+
+    The values are lowercase English names, not numbers: they do not match
+    what ``datetime.date.weekday()`` returns, so map a date to a member
+    explicitly.
+    """
+
+    #: The raw value ``"monday"``.
     MONDAY = "monday"
+    #: The raw value ``"tuesday"``.
     TUESDAY = "tuesday"
+    #: The raw value ``"wednesday"``.
     WEDNESDAY = "wednesday"
+    #: The raw value ``"thursday"``.
     THURSDAY = "thursday"
+    #: The raw value ``"friday"``.
     FRIDAY = "friday"
+    #: The raw value ``"saturday"``.
     SATURDAY = "saturday"
+    #: The raw value ``"sunday"``.
     SUNDAY = "sunday"
+    #: Any unrecognised value.
     UNKNOWN = "unknown"
 
 
 class TimerKind(_RawEnum):
-    """Kind of a timer entry (JSON key ``type``)."""
+    """Kind of a timer entry (JSON key ``type`` of a ``timers`` entry).
 
+    Unrecognised strings become ``UNKNOWN``; the string of the file stays in
+    ``Timer.kind_raw``.
+    """
+
+    #: A work timer, the raw value ``"timer"``.
     TIMER = "timer"
+    #: A pause, the raw value ``"pause"``.
     PAUSE = "pause"
+    #: Any unrecognised value.
     UNKNOWN = "unknown"
 
 
 class LocationAction(_RawEnum):
-    """Action triggered when entering or leaving a location."""
+    """Action on entering or leaving a location.
 
+    These are the JSON keys ``onEnter`` and ``onExit`` of a ``locations``
+    entry. Unrecognised strings become ``UNKNOWN``; the strings of the file
+    stay in ``Location.on_enter_raw`` and ``Location.on_exit_raw``.
+    """
+
+    #: The raw value ``"none"``.
     NONE = "none"
+    #: The raw value ``"startTimer"``.
     START_TIMER = "startTimer"
+    #: The raw value ``"stopTimer"``.
     STOP_TIMER = "stopTimer"
+    #: Any unrecognised value.
     UNKNOWN = "unknown"

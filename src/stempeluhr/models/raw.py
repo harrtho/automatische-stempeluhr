@@ -15,9 +15,11 @@ from typing import Any
 
 from stempeluhr._parse import child_path, freeze, req_list, require_mapping
 
-# The schema of these records is unknown. They are kept as deeply frozen
-# mappings (nested lists become tuples), so their shape may change once typed
-# models replace them.
+#: A record of a collection whose schema is unknown (``tags``, ``dayData``,
+#: ``exportDefinitionTemplates``, ``scheduledNotifications``, ``overtimes``).
+#: It is a read-only mapping with the keys of the JSON object; nested objects
+#: are read-only mappings and nested lists are tuples. The shape may change once
+#: typed models replace it.
 RawRecord = Mapping[str, Any]
 
 
