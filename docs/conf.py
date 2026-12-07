@@ -26,6 +26,7 @@ release = distribution_version("automatische-stempeluhr")
 version = release
 
 extensions = [
+    "myst_parser",
     "sphinx.ext.autodoc",
     "sphinx.ext.intersphinx",
     "sphinx.ext.napoleon",

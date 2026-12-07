@@ -32,3 +32,4 @@ Your code does these calculations on the parsed data.
 
    reference/index
    backup-format
+   changelog
