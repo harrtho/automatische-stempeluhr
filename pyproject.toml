@@ -58,6 +58,8 @@ dev = [
 ]
 docs = [
     "furo>=2024.8.6",
+    # renders CHANGELOG.md inside the documentation
+    "myst-parser>=4.0",
     "sphinx>=8.1",
 ]
 publish = [
