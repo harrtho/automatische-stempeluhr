@@ -374,29 +374,67 @@ class Backup(_BackupIndexes):
         return cls.from_json(text)
 
     def job(self, job_id: str) -> Job | None:
-        """Return the job with the given id, ``None`` if there is none."""
+        """Return the job with the given id.
+
+        Args:
+            job_id: Identifier of the job.
+
+        Returns:
+            The first job with this id in file order, or ``None`` if there is
+            none.
+        """
         return self._jobs_by_id.get(job_id)
 
     def location(self, location_id: str) -> Location | None:
-        """Return the location with the given id, ``None`` if there is none."""
+        """Return the location with the given id.
+
+        Args:
+            location_id: Identifier of the location.
+
+        Returns:
+            The first location with this id in file order, or ``None`` if there
+            is none.
+        """
         return self._locations_by_id.get(location_id)
 
     def absence_type(self, label: str, job_id: str) -> AbsenceType | None:
-        """Return the absence type with the given label of a job, or ``None``."""
+        """Return the absence type of a job with the given label.
+
+        Args:
+            label: Label of the absence type, compared exactly.
+            job_id: Identifier of the job the type belongs to.
+
+        Returns:
+            The first matching absence type in file order, or ``None`` if there
+            is none.
+        """
         return self._absence_types_by_key.get((label, job_id))
 
     def preference(self, key: str, job_id: str | None = None) -> Preference | None:
-        """Return a preference, ``None`` if there is none.
+        """Return a preference.
 
         Args:
             key: Name of the preference.
             job_id: Identifier of the job; ``None`` selects the global
                 preference.
+
+        Returns:
+            The first preference in file order with exactly this key and job,
+            or ``None`` if there is none. A job without an own entry does not
+            fall back to the global preference.
         """
         return self._preferences_by_key.get((key, job_id))
 
     def timers_for_job(self, job_id: str) -> tuple[Timer, ...]:
-        """Return the timers of a job in file order."""
+        """Return the timers of a job.
+
+        Args:
+            job_id: Identifier of the job.
+
+        Returns:
+            All entries of ``timers`` with this job, pauses included, in file
+            order. Empty if there are none.
+        """
         return tuple(t for t in self.timers if t.job_id == job_id)
 
     def timers_between(
@@ -461,11 +499,25 @@ class Backup(_BackupIndexes):
         return tuple(t for t in self.timers if t.is_running)
 
     def work_plans_for_job(self, job_id: str) -> tuple[WorkPlan, ...]:
-        """Return the work plans of a job in file order."""
+        """Return the work plans of a job.
+
+        Args:
+            job_id: Identifier of the job.
+
+        Returns:
+            The work plans of this job in file order. Empty if there are none.
+        """
         return tuple(w for w in self.work_plans if w.job_id == job_id)
 
     def absences_for_job(self, job_id: str) -> tuple[Absence, ...]:
-        """Return the absences of a job in file order."""
+        """Return the absences of a job.
+
+        Args:
+            job_id: Identifier of the job.
+
+        Returns:
+            The absences of this job in file order. Empty if there are none.
+        """
         return tuple(a for a in self.absences if a.job_id == job_id)
 
     @property
@@ -487,11 +539,19 @@ class Backup(_BackupIndexes):
     def validate(self) -> None:
         """Check the references between entries.
 
-        Checked are the ``jobId`` of work plans, absences, absence types,
-        timers, locations and contingents, a non-null ``jobId`` of preferences,
-        ``Timer.location_id`` (when set), ``Absence.type_name`` and
-        ``Contingent.absence_type_name`` with its ignored names, the latter
-        three against the absence types of the same job.
+        Checked are, in this order:
+
+        * the ``jobId`` of work plans, absences, absence types, timers,
+          locations and contingents;
+        * a non-null ``jobId`` of preferences;
+        * ``Timer.location_id``, when set;
+        * ``Absence.type_name``, against the absence types of the same job;
+        * ``Contingent.absence_type_name`` and
+          ``Contingent.ignored_absence_type_names``, against the absence types
+          of the same job.
+
+        ``Timer.tag_ids`` is not checked, because the schema of the tags is
+        unknown.
 
         Raises:
             UnresolvedReferenceError: At the first dangling reference, in the
