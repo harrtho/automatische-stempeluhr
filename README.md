@@ -433,18 +433,34 @@ rsync -rlptzv --delay-updates --delete-delay --chmod=D755,F644 \
 
 ### Publishing
 
-The version comes from the Git tag, so commit all changes and tag the release
-before building. Publishing needs an API token in the `UV_PUBLISH_TOKEN`
-environment variable. PyPI and TestPyPI use separate tokens. Pushing the tag to
-GitHub also publishes the documentation, see
-[Publishing the documentation](https://github.com/harrtho/automatische-stempeluhr#publishing-the-documentation).
+Pushing a final release tag (`vX.Y.Z`) to GitHub runs `release.yml`, which
+publishes the package to PyPI and
+[the documentation](#publishing-the-documentation), after the tests, the build
+and the documentation build of `ci.yml` succeeded. The version comes from the
+tag.
+An upload to PyPI cannot be undone, and a version number cannot be used again.
 
 ```sh
+git switch main
 git tag -a v0.1.0 -m "v0.1.0"
-uv build --clear                  # remove old files from dist/ and build
+git push origin main v0.1.0
+git push github main v0.1.0
+```
+
+The `publish` job uses
+[trusted publishing](https://docs.pypi.org/trusted-publishers/), so no API token
+is stored. Before the first release:
+
+1. On PyPI, add a trusted publisher (a "pending" one as long as the project does
+   not exist) with the project name `automatische-stempeluhr`, the owner
+   `harrtho`, the repository `automatische-stempeluhr`, the workflow `release.yml`
+   and the environment `pypi`.
+2. In the GitHub environment `pypi`, limit the deployment branches and tags to
+   tags matching `v*`.
+
+To check the distribution without publishing:
+
+```sh
+uv build --clear
 uv run --only-group publish twine check --strict dist/*
-uv publish --index testpypi       # optional test upload
-uv publish                        # upload to PyPI
-git push origin v0.1.0
-git push github v0.1.0            # also publishes the documentation
 ```
