@@ -1,0 +1,5 @@
+Start in April:
+  starts 2026-04-01 08:00
+Overlap April:
+  starts 2026-03-31 23:00
+  starts 2026-04-01 08:00

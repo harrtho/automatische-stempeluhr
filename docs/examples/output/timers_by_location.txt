@@ -1,0 +1,10 @@
+Location A (Job A)
+  on enter: START_TIMER (startTimer)
+  on exit:  STOP_TIMER (stopTimer)
+  2026-03-02 07:00 UTC, start automatic, end automatic
+  2026-03-03 07:15 UTC, start automatic, end manual
+Location B (Job B)
+  on enter: START_TIMER (startTimer)
+  on exit:  UNKNOWN (sendReminder)
+  2026-03-03 17:00 UTC, start manual, end manual
+Timers without a location: 8

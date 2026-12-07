@@ -51,6 +51,10 @@ Adapt the examples to your file
 The scripts run on any readable backup, but some hold values that you should
 adapt to your own file:
 
+* **Time zone:** ``ZONE``, or ``berlin`` in ``net_working_time.py``, is
+  ``Europe/Berlin``.
+* **Dates:** the ranges in ``main`` lie in March and April 2026.
+* **Jobs:** ``month_by_day.py`` shows the first job only.
 * **Size limit:** ``MAX_BYTES`` in ``untrusted_upload.py``.
 
 Where to go next
