@@ -9,11 +9,17 @@ examples, the backup file format and the API reference.
 
 ## Installation
 
-The package is not published yet, so install it from git:
+```
+pip install automatische-stempeluhr
+```
+
+or, in a project managed with [uv](https://docs.astral.sh/uv/):
 
 ```
-pip install git+https://github.com/harrtho/automatische-stempeluhr
+uv add automatische-stempeluhr
 ```
+
+The package you import is `stempeluhr`.
 
 Requirements: Python 3.11 or newer. The library has no runtime dependencies.
 
