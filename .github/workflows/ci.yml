@@ -59,7 +59,7 @@ jobs:
           uv venv "$RUNNER_TEMP/clean"
           uv pip install --python "$RUNNER_TEMP/clean" dist/*.whl
           "$RUNNER_TEMP/clean/bin/python" -I -c "import stempeluhr; print(stempeluhr.__version__)"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: distribution
           path: dist/
@@ -79,7 +79,7 @@ jobs:
       - run: >-
           uv run --locked --group docs
           sphinx-build -n -W --keep-going -b html docs docs/_build/html
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: documentation
           path: docs/_build/html
