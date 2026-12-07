@@ -88,7 +88,7 @@ class MonthDay:
     The values are plain integers; no range validation beyond the integer type
     is done.
 
-    Args:
+    Attributes:
         month: Raw ``month`` value.
         day: Raw ``day`` value.
         extra: Unknown keys of the JSON entry. Not part of equality, hashing or
@@ -134,7 +134,7 @@ class MonthDay:
 class WorkDay:
     """The planned hours of one weekday of a work plan (entry of ``days``).
 
-    Args:
+    Attributes:
         weekday: Weekday as enumeration, ``UNKNOWN`` for unrecognised values.
         weekday_raw: The raw ``weekday`` string.
         hours: Planned hours of the day.
@@ -186,9 +186,11 @@ class WorkDay:
 class WorkPlanOptions:
     """The options of a work plan.
 
-    In the backup these values are flat keys of a ``workPlans`` entry.
+    In the backup these values are flat keys of a ``workPlans`` entry. This
+    model has no ``extra`` field: unknown keys of the entry end up in
+    ``WorkPlan.extra``.
 
-    Args:
+    Attributes:
         day_count: Raw ``dayCount`` value. It is not checked against ``days``.
         days: Work days in file order. Neither sorted nor checked for
             uniqueness.
@@ -196,7 +198,8 @@ class WorkPlanOptions:
         critical_max_hours_per_day: Raw ``criticalMaxHoursPerDay`` value.
         hourly_wage: Raw ``hourlyWage`` value.
         monthly_salary: Raw ``monthlySalary`` value.
-        half_absence_days: Recurring days counted as half absence days.
+        half_absence_days: The ``halfAbsenceDays`` entries as recurring
+            month/day pairs.
     """
 
     day_count: int
@@ -264,7 +267,7 @@ class WorkPlanOptions:
 class WorkPlan:
     """A work plan of a job (entry of ``workPlans``).
 
-    Args:
+    Attributes:
         name: Optional name of the plan. The key is not part of the confirmed
             schema, so it is optional.
         work_plan_type: Type as enumeration, ``UNKNOWN`` for unrecognised values.

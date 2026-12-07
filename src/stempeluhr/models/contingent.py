@@ -65,7 +65,7 @@ def _ignored_names(data: Mapping[str, Any], path: str) -> tuple[str, ...]:
 class ContingentYearEntry:
     """A per-year entry of a contingent.
 
-    Args:
+    Attributes:
         year: The year.
         contingent_value: Raw ``contingentValue`` number.
         calculated: Raw ``calculated`` number, may be negative.
@@ -117,18 +117,20 @@ class ContingentYearEntry:
 
 @dataclass(frozen=True, slots=True)
 class Contingent:
-    """A contingent of absence days or hours (entry of ``contingents``).
+    """A contingent related to absence types (entry of ``contingents``).
 
-    Args:
-        name: Name of the contingent.
+    Attributes:
+        name: Name of the contingent (``name``).
         amount: Raw ``amount`` number.
-        absence_type_name: Label of the absence type the contingent counts.
-        ignored_absence_type_names: Labels of ignored absence types.
+        absence_type_name: Label of an absence type of the job
+            (``absenceTypeName``).
+        ignored_absence_type_names: Labels of absence types of the job
+            (``ignoredAbsenceTypeNames``).
         year_entries: Per-year entries in file order. The JSON key is spelled
             ``contigentYearEntries`` (typo in the data of the app) and is
             required.
-        created_at: Creation time in UTC.
-        job_id: Identifier of the job the contingent belongs to.
+        created_at: Creation time in UTC (``createdAt``).
+        job_id: Identifier of the job the contingent belongs to (``jobId``).
         extra: Unknown keys of the JSON entry. Not part of equality, hashing or
             ``repr``.
     """
@@ -163,7 +165,8 @@ class Contingent:
         Raises:
             MissingFieldError: If a required key is missing or null. This
                 includes the misspelled ``contigentYearEntries``; the correct
-                spelling is not accepted and ends up in ``extra``.
+                spelling does not replace it. Next to the misspelled key it is
+                an unknown key and ends up in ``extra``.
             InvalidValueError: If ``data`` is not an object or a value has
                 the wrong type or format.
         """

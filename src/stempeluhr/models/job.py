@@ -25,7 +25,7 @@ _KNOWN_KEYS = frozenset({"exportId", "name", "isActive", "colorHex", "createdAt"
 class Job:
     """A job of the backup file (entry of ``jobs``).
 
-    Args:
+    Attributes:
         job_id: Identifier of the job (JSON key ``exportId``).
         name: Display name of the job.
         is_active: Whether the job is active.

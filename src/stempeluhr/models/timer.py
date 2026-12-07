@@ -70,7 +70,7 @@ class Timer:
     Timers and pauses share one flat list in the backup; there is no nesting
     and no own identifier. No durations are calculated.
 
-    Args:
+    Attributes:
         kind: Kind as enumeration, ``UNKNOWN`` for unrecognised values.
         kind_raw: The raw ``type`` string.
         start: Start in UTC.

@@ -32,7 +32,7 @@ def _reject_constant(name: str) -> Any:
 class Preference:
     """A preference (entry of ``preferences``).
 
-    Args:
+    Attributes:
         key: Name of the preference.
         value: The raw JSON-encoded string. It is never decoded on load; use
             ``decoded`` for that.
@@ -56,7 +56,10 @@ class Preference:
         """The value decoded from JSON, computed on every access.
 
         Returns:
-            The decoded value, e.g. a string, bool, number or dict.
+            The decoded value, which is a ``str``, ``bool``, ``int``,
+            ``float``, ``list``, ``dict`` or ``None`` (JSON ``null``). Every
+            access parses ``value`` again, so a list or dict is a new, mutable
+            object whose changes do not affect the preference.
 
         Raises:
             InvalidValueError: If ``value`` is not valid JSON, contains a

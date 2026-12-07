@@ -153,7 +153,7 @@ class Backup(_BackupIndexes):
     Instances can be pickled, copied and passed to ``dataclasses.asdict``.
     Unpickling, copying and ``dataclasses.replace`` rebuild the indexes.
 
-    Args:
+    Attributes:
         info: Scalar metadata (``os``, ``device``, ``bundleVersion``,
             ``version``, ``marketingVersion``).
         jobs: The ``jobs`` entries.

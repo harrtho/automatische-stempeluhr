@@ -52,10 +52,10 @@ _LOCATION_KEYS = frozenset(
 class Location:
     """A location that can start or stop timers (entry of ``locations``).
 
-    Args:
+    Attributes:
         location_id: Identifier (JSON key ``exportId``).
         name: Name of the location.
-        color_hex: Colour as hex string.
+        color_hex: Color as hex string.
         is_archived: Whether the location is archived.
         is_default: Whether the location is the default one.
         latitude: Latitude as stored. ``0`` is valid, no range is checked.

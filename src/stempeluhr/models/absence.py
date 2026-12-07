@@ -67,12 +67,13 @@ class AbsenceType:
 
     All values are the raw values of the backup; no semantics are derived.
 
-    Args:
-        label: Display label. Together with ``job_id`` it is matched by
-            ``Absence.type_name``.
-        system_image: Name of the system image (icon) of the type.
-        color_hex: Color of the type as hex string.
-        icon: Custom icon, if any.
+    Attributes:
+        label: Display label (``label``). Together with ``job_id`` it is
+            matched by ``Absence.type_name``.
+        system_image: Name of the system image (icon) of the type
+            (``systemImage``).
+        color_hex: Color of the type as hex string (``colorHex``).
+        icon: Custom icon, if any (``icon``).
         full_day: Raw ``fullDay`` flag.
         hours: Raw ``hours`` value, if any.
         percentage: Raw ``percentage`` value.
@@ -81,7 +82,7 @@ class AbsenceType:
         is_holiday: Raw ``isHoliday`` flag.
         reduce_target_hours: Raw ``reduceTargetHours`` flag.
         fill_up_rest_of_the_day: Raw ``fillUpRestOfTheDay`` flag.
-        job_id: Identifier of the job the type belongs to.
+        job_id: Identifier of the job the type belongs to (``jobId``).
         extra: Unknown keys of the JSON entry. Not part of equality, hashing
             or ``repr``.
     """
@@ -151,7 +152,7 @@ class Absence:
     of a day may be ``23:59:59`` or ``23:59:00``. When ``is_utc`` is false the
     boundary semantics of ``start`` and ``end`` are unconfirmed.
 
-    Args:
+    Attributes:
         type_name: Free-text label of the absence type (JSON key ``type``). It
             matches ``AbsenceType.label`` together with ``job_id`` and is not
             an enumeration.

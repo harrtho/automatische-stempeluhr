@@ -25,7 +25,7 @@ _MIGRATION_KEYS = frozenset({"name", "date"})
 class Migration:
     """A database migration record (entry of ``migrations``).
 
-    Args:
+    Attributes:
         name: Name of the migration.
         date: Time of the migration in UTC.
         extra: Unknown keys of the JSON entry. Not part of equality, hashing
@@ -75,7 +75,7 @@ class BackupInfo:
     has no ``extra`` field: unknown top-level keys and the top-level
     collections are owned by the ``Backup`` entry point.
 
-    Args:
+    Attributes:
         os: Operating system of the exporting device.
         device: Model of the exporting device.
         bundle_version: Bundle version of the app.
