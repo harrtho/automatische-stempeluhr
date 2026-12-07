@@ -1,0 +1,569 @@
+{
+    "os": "OS A",
+    "device": "Device A",
+    "bundleVersion": "1",
+    "version": "1",
+    "marketingVersion": "1.0",
+    "futureSetting": "Value A",
+    "jobs": [
+        {
+            "exportId": "00000000-0000-0000-0000-000000000001",
+            "name": "Job A",
+            "colorHex": "#000000",
+            "isActive": true,
+            "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+            "exportId": "00000000-0000-0000-0000-000000000002",
+            "name": "Job B",
+            "colorHex": "#222222",
+            "isActive": true,
+            "createdAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+            "exportId": "00000000-0000-0000-0000-000000000003",
+            "name": "Job C",
+            "colorHex": "#333333",
+            "isActive": false,
+            "createdAt": "2026-01-01T00:00:00.000Z"
+        }
+    ],
+    "workPlans": [
+        {
+            "type": "fixedWeek",
+            "dayCount": 5,
+            "hours": 40.0,
+            "hourlyWage": 10.0,
+            "monthlySalary": 1000.0,
+            "criticalMaxHoursPerDay": 10.0,
+            "startOfDay": 0,
+            "start": "2025-12-31T23:00:00.000Z",
+            "end": "2026-03-30T22:00:00.000Z",
+            "checkPauseOnLaunch": false,
+            "pauses": [],
+            "days": [
+                {
+                    "weekday": "monday",
+                    "hours": 8.0,
+                    "pauses": []
+                },
+                {
+                    "weekday": "tuesday",
+                    "hours": 8.0,
+                    "pauses": []
+                },
+                {
+                    "weekday": "wednesday",
+                    "hours": 8.0,
+                    "pauses": []
+                },
+                {
+                    "weekday": "thursday",
+                    "hours": 8.0,
+                    "pauses": []
+                },
+                {
+                    "weekday": "friday",
+                    "hours": 8.0,
+                    "pauses": []
+                }
+            ],
+            "halfAbsenceDays": [
+                {
+                    "day": 24,
+                    "month": 12
+                }
+            ],
+            "jobId": "00000000-0000-0000-0000-000000000001",
+            "name": "Plan A"
+        },
+        {
+            "type": "fixedWeek",
+            "dayCount": 5,
+            "hours": 38.0,
+            "hourlyWage": 10.0,
+            "monthlySalary": 1000.0,
+            "criticalMaxHoursPerDay": 10.0,
+            "startOfDay": 0,
+            "start": "2026-03-31T22:00:00.000Z",
+            "end": null,
+            "checkPauseOnLaunch": false,
+            "pauses": [],
+            "days": [
+                {
+                    "weekday": "monday",
+                    "hours": 8.0,
+                    "pauses": []
+                },
+                {
+                    "weekday": "tuesday",
+                    "hours": 8.0,
+                    "pauses": []
+                },
+                {
+                    "weekday": "wednesday",
+                    "hours": 8.0,
+                    "pauses": []
+                },
+                {
+                    "weekday": "thursday",
+                    "hours": 8.0,
+                    "pauses": []
+                },
+                {
+                    "weekday": "friday",
+                    "hours": 6.0,
+                    "pauses": []
+                }
+            ],
+            "halfAbsenceDays": [
+                {
+                    "day": 24,
+                    "month": 12
+                }
+            ],
+            "jobId": "00000000-0000-0000-0000-000000000001",
+            "name": "Plan B"
+        },
+        {
+            "type": "rotatingShift",
+            "dayCount": 2,
+            "hours": 8.0,
+            "hourlyWage": 10.0,
+            "monthlySalary": 1000.0,
+            "criticalMaxHoursPerDay": 10.0,
+            "startOfDay": 0,
+            "start": "2026-01-01T00:00:00.000Z",
+            "end": null,
+            "checkPauseOnLaunch": false,
+            "pauses": [],
+            "days": [
+                {
+                    "weekday": "monday",
+                    "hours": 4.0,
+                    "pauses": []
+                },
+                {
+                    "weekday": "tuesday",
+                    "hours": 4.0,
+                    "pauses": []
+                }
+            ],
+            "halfAbsenceDays": [
+                {
+                    "day": 24,
+                    "month": 12
+                }
+            ],
+            "jobId": "00000000-0000-0000-0000-000000000002"
+        }
+    ],
+    "absenceTypes": [
+        {
+            "label": "Vacation A",
+            "systemImage": "sun.max",
+            "colorHex": "#112233",
+            "icon": null,
+            "fullDay": true,
+            "hours": null,
+            "percentage": 100,
+            "isPercentage": true,
+            "isSickDay": false,
+            "isHoliday": false,
+            "reduceTargetHours": true,
+            "fillUpRestOfTheDay": false,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "label": "Sick A",
+            "systemImage": "cross",
+            "colorHex": "#112233",
+            "icon": null,
+            "fullDay": true,
+            "hours": null,
+            "percentage": 100,
+            "isPercentage": true,
+            "isSickDay": true,
+            "isHoliday": false,
+            "reduceTargetHours": true,
+            "fillUpRestOfTheDay": false,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "label": "Vacation A",
+            "systemImage": "sun.max",
+            "colorHex": "#112233",
+            "icon": null,
+            "fullDay": true,
+            "hours": null,
+            "percentage": 100,
+            "isPercentage": true,
+            "isSickDay": false,
+            "isHoliday": false,
+            "reduceTargetHours": true,
+            "fillUpRestOfTheDay": false,
+            "jobId": "00000000-0000-0000-0000-000000000002"
+        }
+    ],
+    "absences": [
+        {
+            "type": "Vacation A",
+            "auto": false,
+            "isUTC": true,
+            "name": "Trip A",
+            "jobId": "00000000-0000-0000-0000-000000000001",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": null,
+            "start": "2026-03-09T00:00:00.000Z",
+            "end": "2026-03-13T23:59:59.000Z"
+        },
+        {
+            "type": "Sick A",
+            "auto": false,
+            "isUTC": true,
+            "name": null,
+            "jobId": "00000000-0000-0000-0000-000000000001",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": null,
+            "start": "2026-03-16T00:00:00.000Z",
+            "end": "2026-03-16T23:59:00.000Z"
+        },
+        {
+            "type": "Vacation A",
+            "auto": false,
+            "isUTC": false,
+            "name": null,
+            "jobId": "00000000-0000-0000-0000-000000000001",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": null,
+            "start": "2026-04-02T22:00:00.000Z",
+            "end": "2026-04-03T21:59:59.000Z"
+        },
+        {
+            "type": "Vacation A",
+            "auto": false,
+            "isUTC": true,
+            "name": null,
+            "jobId": "00000000-0000-0000-0000-000000000002",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": null,
+            "start": "2026-03-20T00:00:00.000Z",
+            "end": "2026-03-20T23:59:59.000Z"
+        }
+    ],
+    "timers": [
+        {
+            "type": "timer",
+            "startDate": "2026-02-27T07:00:00.000Z",
+            "endDate": "2026-02-27T15:00:00.000Z",
+            "startDateTimezone": "Europe/Berlin",
+            "endDateTimezone": "Europe/Berlin",
+            "isAutoStart": false,
+            "isAutoEnd": false,
+            "comment": null,
+            "createdAt": "2026-02-27T07:00:01.000Z",
+            "updatedAt": null,
+            "tagIds": [],
+            "locationId": null,
+            "strainLevel": 0,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "type": "timer",
+            "startDate": "2026-02-28T23:30:00.000Z",
+            "endDate": "2026-03-01T02:00:00.000Z",
+            "startDateTimezone": "Europe/Berlin",
+            "endDateTimezone": "Europe/Berlin",
+            "isAutoStart": false,
+            "isAutoEnd": false,
+            "comment": null,
+            "createdAt": "2026-02-28T23:30:01.000Z",
+            "updatedAt": null,
+            "tagIds": [],
+            "locationId": null,
+            "strainLevel": 0,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "type": "timer",
+            "startDate": "2026-03-02T07:00:00.000Z",
+            "endDate": "2026-03-02T15:30:00.000Z",
+            "startDateTimezone": "Europe/Berlin",
+            "endDateTimezone": "Europe/Berlin",
+            "isAutoStart": true,
+            "isAutoEnd": true,
+            "comment": null,
+            "createdAt": "2026-03-02T07:00:01.000Z",
+            "updatedAt": null,
+            "tagIds": [],
+            "locationId": "00000000-0000-0000-0000-0000000000b1",
+            "strainLevel": 0,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "type": "pause",
+            "startDate": "2026-03-02T11:00:00.000Z",
+            "endDate": "2026-03-02T11:30:00.000Z",
+            "startDateTimezone": "Europe/Berlin",
+            "endDateTimezone": "Europe/Berlin",
+            "isAutoStart": false,
+            "isAutoEnd": false,
+            "comment": null,
+            "createdAt": "2026-03-02T11:00:01.000Z",
+            "updatedAt": null,
+            "tagIds": [],
+            "locationId": null,
+            "strainLevel": 0,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "type": "timer",
+            "startDate": "2026-03-03T07:15:00.000Z",
+            "endDate": "2026-03-03T16:00:00.000Z",
+            "startDateTimezone": "Europe/Berlin",
+            "endDateTimezone": "Europe/Berlin",
+            "isAutoStart": true,
+            "isAutoEnd": false,
+            "comment": "Comment A, with a comma",
+            "createdAt": "2026-03-03T07:15:01.000Z",
+            "updatedAt": null,
+            "tagIds": [],
+            "locationId": "00000000-0000-0000-0000-0000000000b1",
+            "strainLevel": 0,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "type": "pause",
+            "startDate": "2026-03-03T11:00:00.000Z",
+            "endDate": "2026-03-03T11:45:00.000Z",
+            "startDateTimezone": "Europe/Berlin",
+            "endDateTimezone": "Europe/Berlin",
+            "isAutoStart": false,
+            "isAutoEnd": false,
+            "comment": null,
+            "createdAt": "2026-03-03T11:00:01.000Z",
+            "updatedAt": null,
+            "tagIds": [],
+            "locationId": null,
+            "strainLevel": 0,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "type": "timer",
+            "startDate": "2026-03-03T17:00:00.000Z",
+            "endDate": "2026-03-03T19:00:00.000Z",
+            "startDateTimezone": "Europe/Berlin",
+            "endDateTimezone": "Europe/Berlin",
+            "isAutoStart": false,
+            "isAutoEnd": false,
+            "comment": null,
+            "createdAt": "2026-03-03T17:00:01.000Z",
+            "updatedAt": null,
+            "tagIds": [],
+            "locationId": "00000000-0000-0000-0000-0000000000b2",
+            "strainLevel": 0,
+            "jobId": "00000000-0000-0000-0000-000000000002"
+        },
+        {
+            "type": "onCall",
+            "startDate": "2026-03-04T08:00:00.000Z",
+            "endDate": "2026-03-04T09:00:00.000Z",
+            "startDateTimezone": "Europe/Berlin",
+            "endDateTimezone": "Europe/Berlin",
+            "isAutoStart": false,
+            "isAutoEnd": false,
+            "comment": null,
+            "createdAt": "2026-03-04T08:00:01.000Z",
+            "updatedAt": null,
+            "tagIds": [
+                "00000000-0000-0000-0000-0000000000c1"
+            ],
+            "locationId": null,
+            "strainLevel": 0,
+            "jobId": "00000000-0000-0000-0000-000000000002",
+            "futureField": "Value B"
+        },
+        {
+            "type": "timer",
+            "startDate": "2026-03-31T21:00:00.000Z",
+            "endDate": "2026-03-31T23:30:00.000Z",
+            "startDateTimezone": "Europe/Berlin",
+            "endDateTimezone": "Europe/Berlin",
+            "isAutoStart": false,
+            "isAutoEnd": false,
+            "comment": null,
+            "createdAt": "2026-03-31T21:00:01.000Z",
+            "updatedAt": null,
+            "tagIds": [],
+            "locationId": null,
+            "strainLevel": 0,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "type": "timer",
+            "startDate": "2026-04-01T06:00:00.000Z",
+            "endDate": null,
+            "startDateTimezone": "Europe/Berlin",
+            "endDateTimezone": null,
+            "isAutoStart": false,
+            "isAutoEnd": false,
+            "comment": null,
+            "createdAt": "2026-04-01T06:00:01.000Z",
+            "updatedAt": null,
+            "tagIds": [],
+            "locationId": null,
+            "strainLevel": 0,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "type": "pause",
+            "startDate": "2026-04-01T10:00:00.000Z",
+            "endDate": null,
+            "startDateTimezone": "Europe/Berlin",
+            "endDateTimezone": null,
+            "isAutoStart": false,
+            "isAutoEnd": false,
+            "comment": null,
+            "createdAt": "2026-04-01T10:00:01.000Z",
+            "updatedAt": null,
+            "tagIds": [],
+            "locationId": null,
+            "strainLevel": 0,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        }
+    ],
+    "locations": [
+        {
+            "exportId": "00000000-0000-0000-0000-0000000000b1",
+            "name": "Location A",
+            "colorHex": "#445566",
+            "isArchived": false,
+            "isDefault": true,
+            "latitude": 1.0,
+            "longitude": 1.0,
+            "radius": 100.0,
+            "minimumMinutes": 5,
+            "onEnter": "startTimer",
+            "onExit": "stopTimer",
+            "onEnterMinuteOffset": 0,
+            "onExitMinuteOffset": 0,
+            "onEnterTrackNonWorkingDays": false,
+            "onExitTrackNonWorkingDays": false,
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "exportId": "00000000-0000-0000-0000-0000000000b2",
+            "name": "Location B",
+            "colorHex": "#445566",
+            "isArchived": false,
+            "isDefault": false,
+            "latitude": 2.0,
+            "longitude": 2.0,
+            "radius": 100.0,
+            "minimumMinutes": 5,
+            "onEnter": "startTimer",
+            "onExit": "sendReminder",
+            "onEnterMinuteOffset": 0,
+            "onExitMinuteOffset": 0,
+            "onEnterTrackNonWorkingDays": false,
+            "onExitTrackNonWorkingDays": false,
+            "jobId": "00000000-0000-0000-0000-000000000002"
+        }
+    ],
+    "contingents": [
+        {
+            "name": "Contingent A",
+            "amount": 30.0,
+            "absenceTypeName": "Vacation A",
+            "ignoredAbsenceTypeNames": [
+                "Sick A"
+            ],
+            "contigentYearEntries": [
+                {
+                    "year": 2025,
+                    "contingentValue": 30.0,
+                    "calculated": 28.0,
+                    "userValue": null
+                },
+                {
+                    "year": 2026,
+                    "contingentValue": 30.0,
+                    "calculated": 5.0,
+                    "userValue": 6.0
+                }
+            ],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        }
+    ],
+    "preferences": [
+        {
+            "key": "preference.a",
+            "value": "true",
+            "jobId": null
+        },
+        {
+            "key": "preference.b",
+            "value": "5",
+            "jobId": null
+        },
+        {
+            "key": "preference.b",
+            "value": "15",
+            "jobId": "00000000-0000-0000-0000-000000000001"
+        },
+        {
+            "key": "preference.c",
+            "value": "2",
+            "jobId": null
+        },
+        {
+            "key": "preference.d",
+            "value": "\"Text A\"",
+            "jobId": null
+        },
+        {
+            "key": "preference.e",
+            "value": "{\"x\": [1, 2]}",
+            "jobId": null
+        }
+    ],
+    "migrations": [
+        {
+            "name": "Migration A",
+            "date": "2026-01-01T00:00:00.000Z"
+        }
+    ],
+    "tags": [
+        {
+            "name": "Tag A",
+            "exportId": "00000000-0000-0000-0000-0000000000c1"
+        }
+    ],
+    "dayData": [
+        {
+            "day": "2026-01-01"
+        }
+    ],
+    "exportDefinitionTemplates": [
+        {
+            "name": "Template A"
+        }
+    ],
+    "scheduledNotifications": [
+        {
+            "id": "Notification A"
+        }
+    ],
+    "overtimes": [
+        {
+            "value": 1,
+            "nested": {
+                "list": [
+                    1,
+                    2
+                ]
+            }
+        }
+    ]
+}

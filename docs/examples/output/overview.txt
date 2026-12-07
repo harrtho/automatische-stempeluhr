@@ -1,0 +1,10 @@
+App version: 1.0 (bundle 1)
+Written on:  Device A, OS A
+Jobs:        3
+Work timers: 7
+Pauses:      3
+All timers:  11
+Absences:    4
+Work plans:  3
+Locations:   2
+Preferences: 6
