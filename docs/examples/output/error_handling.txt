@@ -1,0 +1,5 @@
+Backup file:   loaded 3 jobs
+Missing file:  cannot read: cannot read backup file
+Cut-off JSON:  cannot read: backup is not valid JSON
+Empty object:  MissingFieldError at 'os': required field is missing or null
+Wrong type:    InvalidValueError at 'jobs[0].isActive': expected bool, got str

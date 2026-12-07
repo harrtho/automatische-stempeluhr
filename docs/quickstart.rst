@@ -45,6 +45,14 @@ made-up data. The scripts are run by the test suite of the library.
 If your console cannot show some characters of your names or comments, set the
 environment variable ``PYTHONUTF8=1``.
 
+Adapt the examples to your file
+-------------------------------
+
+The scripts run on any readable backup, but some hold values that you should
+adapt to your own file:
+
+* **Size limit:** ``MAX_BYTES`` in ``untrusted_upload.py``.
+
 Where to go next
 ----------------
 

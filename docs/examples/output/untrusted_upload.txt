@@ -1,0 +1,4 @@
+accepted: 3 jobs, 11 timers
+rejected: backup is larger than max_bytes
+rejected: backup is not valid JSON
+rejected: os: expected str, got int
