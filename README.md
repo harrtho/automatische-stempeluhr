@@ -4,6 +4,9 @@
 
 A library to read the backup file of the [iOS App](https://apps.apple.com/app/id1069297398) [Automatische StempelUhr](https://stempeluhr.io)
 
+**[Documentation](https://xdevcloud.de/automatische-stempeluhr/)**: guides with
+examples, the backup file format and the API reference.
+
 ## Installation
 
 The package is not published yet, so install it from git:
@@ -266,14 +269,169 @@ uv run mypy                   # strict type check
 uv build                      # sdist and wheel
 ```
 
-Tests use synthetic data only. GitHub Actions runs the same checks on Python
-3.11 to 3.15 and checks the built distribution.
+Build the documentation, with warnings as errors, into `docs/_build/html`. The
+build fetches the Python inventory for cross-references, so it needs network
+access:
+
+```
+uv run --group docs sphinx-build -n -W --keep-going -b html docs docs/_build/html
+```
+
+Tests use synthetic data only; they also run the example scripts of the
+documentation. GitHub Actions runs the same checks on Python 3.11 to 3.15,
+checks the built distribution and builds the documentation.
+
+### Publishing the documentation
+
+Pushing a final release tag (`vX.Y.Z`) to GitHub publishes the documentation to
+a server with rsync over SSH, after all CI jobs succeeded. Pre-release tags and
+other tags publish nothing. The release steps are listed under
+[Publishing](https://github.com/harrtho/automatische-stempeluhr#publishing).
+The tag has to reach the GitHub repository; pushing it to another remote
+publishes nothing. With a remote named `github`:
+
+```sh
+git push github v0.1.0
+```
+
+The last deploy run wins, whatever its version: running the workflow of an older
+tag again puts the older documentation back.
+
+The deploy job uses the GitHub environment `docs`. Set it up in this order,
+before you push the first release tag:
+
+1. Create the environment `docs` in the repository settings under
+   "Environments".
+2. Limit its deployment branches and tags to tags matching `v*`.
+3. Only then store the secrets below in the environment.
+
+Do this first: as far as we know, GitHub creates a missing environment on the
+first workflow run that names it, without any protection. Keep no `DOCS_SSH_*`
+repository secrets, which every workflow of the repository could read, whatever
+the rules of the environment say.
+
+The secrets:
+
+| Secret | Content |
+| --- | --- |
+| `DOCS_SSH_KEY` | private key of the deploy user, without passphrase |
+| `DOCS_SSH_KNOWN_HOSTS` | `known_hosts` lines of the server |
+| `DOCS_SSH_HOST` | host name of the server |
+| `DOCS_SSH_USER` | name of the deploy user |
+| `DOCS_SSH_PATH` | `/automatische-stempeluhr`, see below |
+| `DOCS_SSH_PORT` | optional, SSH port, default 22 |
+
+`ssh-keyscan -p <port> <host>` prints the lines for `DOCS_SSH_KNOWN_HOSTS`;
+compare the fingerprints with those of the server before you store them. The
+workflow accepts no other host key.
+
+#### Server setup
+
+The server serves `<webroot>/automatische-stempeluhr` as
+`https://xdevcloud.de/automatische-stempeluhr/`. The deploy user has no home
+directory and no password, and its key can only run `rrsync`. The commands are
+for a Debian-like system. Replace these placeholders with your values:
+
+| Placeholder | Meaning |
+| --- | --- |
+| `<deploy-user>` | name of the deploy user |
+| `<webroot>` | absolute path of the directory above the documentation |
+| `<keys-dir>` | directory for the authorized keys, outside any home directory |
+| `<sshd-config>` | `sshd_config`, or a file that it includes |
+| `<host>`, `<port>` | SSH host name and port of the server, also in the `ssh-keyscan` line above; the port is 22 unless you changed it |
+| `<key-file>` | private key file on your own machine |
+
+Create the key pair on your own machine, outside the repository. The private
+key goes into `DOCS_SSH_KEY`:
+
+```sh
+ssh-keygen -t ed25519 -N "" -C docs -f <key-file>
+```
+
+On the server, as root:
+
+```sh
+apt install rsync
+command -v rrsync  # the path for the key line below
+
+# The shell must be a real one: sshd runs the forced command through it
+useradd -r -M -d /nonexistent -s /bin/sh <deploy-user>
+
+# The only directory the user owns
+install -d -o <deploy-user> -g <deploy-user> -m 755 \
+  <webroot>/automatische-stempeluhr
+
+# Owned by root, so the user cannot change its own restriction
+install -d -o root -g root -m 755 <keys-dir>
+```
+
+Put this single line into `<keys-dir>/<deploy-user>` (owner root, mode 644),
+with your public key. Replace `/usr/bin/rrsync` if yours is elsewhere:
+
+```
+command="/usr/bin/rrsync -wo <webroot>",restrict ssh-ed25519 AAAA... docs
+```
+
+Put this into `<sshd-config>`. In `sshd_config` itself, it belongs at the end:
+
+```
+Match User <deploy-user>
+    AuthorizedKeysFile <keys-dir>/%u
+    AuthenticationMethods publickey
+```
+
+Check the configuration and reload SSH, keeping your session open until you know
+that you can still log in:
+
+```sh
+sshd -t && systemctl reload ssh
+```
+
+If SSH uses `AllowUsers` or `AllowGroups`, add the user. If it refuses the user
+as locked, run `usermod -p '*' <deploy-user>`.
+
+#### Why the path is `/automatische-stempeluhr`
+
+Older versions of `rrsync`, written in Perl, read every path as relative to the
+directory of their command line, even with a leading `/`. The key is therefore
+restricted to the parent directory, and `/automatische-stempeluhr` means
+`<webroot>/automatische-stempeluhr`. File permissions keep the user from writing
+elsewhere: it must own nothing else in the parent directory.
+
+The target directory must be dedicated to this documentation: **every other file
+in it is deleted** on each upload. Anything else that publishes into the parent
+directory must leave it alone. To protect other directories, the last component
+of `DOCS_SSH_PATH` must be `automatische-stempeluhr`, and the path may only
+contain letters, digits, `.`, `_`, `-` and `/`.
+
+A newer `rrsync` whose `rrsync -h` lists `-absolute` can be restricted to the
+target directory itself. Use
+`command="rrsync -wo -absolute <webroot>/automatische-stempeluhr",restrict`,
+set `DOCS_SSH_PATH` to that full path, and use it in the test command below.
+
+#### Test the upload
+
+Do this before the first tag, and again after an upgrade of rsync on the server.
+It uses the options of the workflow, so it **replaces the published
+documentation** with a test page until the next deploy. On macOS, use a GNU
+rsync, not `openrsync` (see `rsync --version`).
+
+```sh
+mkdir -p /tmp/docs-test && echo test > /tmp/docs-test/index.html
+rsync -rlptzv --delay-updates --delete-delay --chmod=D755,F644 \
+  -e "ssh -p <port> -i <key-file> -o IdentitiesOnly=yes" \
+  /tmp/docs-test/ <deploy-user>@<host>:/automatische-stempeluhr/
+```
+
+`https://xdevcloud.de/automatische-stempeluhr/` then shows `test`.
 
 ### Publishing
 
 The version comes from the Git tag, so commit all changes and tag the release
 before building. Publishing needs an API token in the `UV_PUBLISH_TOKEN`
-environment variable. PyPI and TestPyPI use separate tokens.
+environment variable. PyPI and TestPyPI use separate tokens. Pushing the tag to
+GitHub also publishes the documentation, see
+[Publishing the documentation](https://github.com/harrtho/automatische-stempeluhr#publishing-the-documentation).
 
 ```sh
 git tag -a v0.1.0 -m "v0.1.0"
@@ -282,4 +440,5 @@ uv run --only-group publish twine check --strict dist/*
 uv publish --index testpypi       # optional test upload
 uv publish                        # upload to PyPI
 git push origin v0.1.0
+git push github v0.1.0            # also publishes the documentation
 ```

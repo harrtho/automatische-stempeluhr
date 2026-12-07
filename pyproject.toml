@@ -33,6 +33,7 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/harrtho/automatische-stempeluhr"
+Documentation = "https://xdevcloud.de/automatische-stempeluhr/"
 Repository = "https://github.com/harrtho/automatische-stempeluhr.git"
 Issues = "https://github.com/harrtho/automatische-stempeluhr/issues"
 
