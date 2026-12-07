@@ -1,0 +1,29 @@
+# No "groups": every dependency gets its own pull request with its own commit
+version: 2
+updates:
+  # Development, docs and publish dependency groups (pyproject.toml, uv.lock)
+  - package-ecosystem: "uv"
+    directory: "/"
+    target-branch: "development"
+    schedule:
+      interval: "weekly"
+    # leave new releases some days to be withdrawn before taking them
+    cooldown:
+      default-days: 7
+    commit-message:
+      # build(deps): ... and build(deps-dev): ...
+      prefix: "build"
+      include: "scope"
+
+  # Actions of the workflows, including those pinned to a commit
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "development"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    commit-message:
+      # ci(deps): ...
+      prefix: "ci"
+      include: "scope"
