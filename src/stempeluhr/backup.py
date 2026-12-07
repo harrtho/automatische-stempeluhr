@@ -278,7 +278,10 @@ class Backup(_BackupIndexes):
         """Build a backup from JSON text.
 
         Args:
-            text: The JSON document.
+            text: The JSON document. The encoding of ``bytes`` is detected as
+                by ``json.loads``: UTF-8 with or without a byte order mark,
+                UTF-16 or UTF-32. A ``str`` must not start with a byte order
+                mark.
             max_bytes: Optional size limit. A ``str`` is measured by its UTF-8
                 encoding, ``bytes`` by their length. ``None`` means no limit.
                 The check happens before the text is parsed.
@@ -287,10 +290,11 @@ class Backup(_BackupIndexes):
             The parsed backup.
 
         Raises:
-            BackupFileError: If ``text`` is larger than ``max_bytes``, is not
-                valid UTF-8 (bytes only) or not valid JSON, including numbers
-                too long for the decoder. The message carries no content of
-                the text.
+            BackupFileError: If ``text`` is larger than ``max_bytes``, if
+                ``bytes`` cannot be decoded, or if the text is not valid JSON.
+                A ``str`` with a leading byte order mark and numbers too long
+                for the decoder count as invalid JSON. The message carries no
+                content of the text.
             BackupFormatError: As for ``from_dict``. Text nested too deeply
                 for the JSON decoder gives ``InvalidValueError``.
             TypeError: If ``max_bytes`` is not an ``int`` or ``None``; a
@@ -554,9 +558,10 @@ def load_backup(
 
     Raises:
         BackupFileError: If the file cannot be read, is larger than
-            ``max_bytes`` or is not valid JSON.
+            ``max_bytes``, is not valid UTF-8 or is not valid JSON.
         BackupFormatError: If the content does not have the expected structure.
-        TypeError: If ``max_bytes`` is not an ``int`` or ``None``.
+        TypeError: If ``max_bytes`` is not an ``int`` or ``None``; a ``bool``
+            is rejected.
         ValueError: If ``max_bytes`` is zero or negative.
     """
     return Backup.from_file(path, max_bytes=max_bytes)

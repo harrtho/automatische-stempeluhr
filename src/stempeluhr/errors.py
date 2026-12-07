@@ -19,7 +19,12 @@ class BackupError(Exception):
 
 
 class BackupFileError(BackupError):
-    """The backup file could not be read or is not valid JSON."""
+    """The input could not be read as JSON.
+
+    Raised if a file cannot be read, if the input is larger than
+    ``max_bytes``, if it cannot be decoded (a file has to be UTF-8) or if it is
+    not valid JSON.
+    """
 
 
 class BackupFormatError(BackupError):
@@ -30,6 +35,10 @@ class BackupFormatError(BackupError):
             type name), never the value itself.
         path: Location of the problem inside the backup, e.g. ``jobs[0].name``.
             Empty if unknown.
+
+    Attributes:
+        message: Description of the problem, without the path.
+        path: Location of the problem, empty if unknown.
     """
 
     def __init__(self, message: str, path: str = "") -> None:
@@ -56,8 +65,17 @@ class MissingFieldError(BackupFormatError):
 
 
 class InvalidValueError(BackupFormatError):
-    """A field has a value of the wrong type or an unusable value."""
+    """A field has a value of the wrong type or an unusable value.
+
+    ``Backup.from_dict``, ``Backup.from_json`` and ``Backup.from_file`` also
+    raise it for data that is nested too deeply; ``path`` is then empty.
+    ``Preference.decoded`` and the typed accessors of ``Preference`` raise it
+    with the path ``value``.
+    """
 
 
 class UnresolvedReferenceError(BackupFormatError):
-    """A reference points to an entry that does not exist."""
+    """A reference points to an entry that does not exist.
+
+    Only ``Backup.validate`` raises it; loading never checks references.
+    """
